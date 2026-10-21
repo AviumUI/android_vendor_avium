@@ -40,6 +40,7 @@ PRODUCT_PACKAGES += \
     AviumSetup \
     AviumLockscreenEdit \
     AviumSystemUIEX \
+    AviumSmartSidebar \
     BtHelper \
     Note \
     DepthWallpaperHelper \

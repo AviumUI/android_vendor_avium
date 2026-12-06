@@ -11,3 +11,6 @@ sensor_block    u:object_r:sensor_block_service:s0
 
 # Autostart Manager
 avium_autostart    u:object_r:avium_autostart_service:s0
+
+# Clipboard Access Manager
+avium_clipboard_access    u:object_r:avium_clipboard_access_service:s0

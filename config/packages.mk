@@ -45,7 +45,6 @@ PRODUCT_PACKAGES += \
     BtHelper \
     Note \
     DepthWallpaperHelper \
-    AviumFreeWindow \
     AviumLyricBarCore \
     ColumbusService \
     Starmoment \

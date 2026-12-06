@@ -3,3 +3,5 @@ allow system_server adbroot_service:service_manager find;
 add_service(system_server, gms_manager_service);
 # Sensor Block
 add_service(system_server, sensor_block_service);
+# Autostart Manager
+add_service(system_server, avium_autostart_service);

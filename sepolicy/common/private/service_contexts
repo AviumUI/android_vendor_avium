@@ -8,3 +8,6 @@ gms_manager    u:object_r:gms_manager_service:s0
 
 # Sensor Block
 sensor_block    u:object_r:sensor_block_service:s0
+
+# Autostart Manager
+avium_autostart    u:object_r:avium_autostart_service:s0

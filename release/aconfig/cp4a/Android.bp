@@ -17,5 +17,6 @@ aconfig_value_set {
     name: "aconfig_value_set-avium-cp4a",
     values: [
         "aconfig-values-cp4a-com.android.wm.shell-all",
+        "aconfig-values-cp4a-org.avium.permission.flags-all",
     ],
 }

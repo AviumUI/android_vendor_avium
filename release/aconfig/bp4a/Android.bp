@@ -18,5 +18,6 @@ aconfig_value_set {
     values: [
         "aconfig-values-bp4a-com.android.launcher3-all",
         "aconfig-values-bp4a-com.android.wm.shell-all",
+        "aconfig-values-bp4a-org.avium.permission.flags-all",
     ],
 }

@@ -1,0 +1,59 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+aidl_interface {
+    name: "avium_blockd_aidl",
+    unstable: true,
+    srcs: ["aidl/org/avium/blockd/*.aidl"],
+    local_include_dir: "aidl",
+    backend: {
+        java: {
+            platform_apis: true,
+        },
+        cpp: {
+            enabled: true,
+        },
+        ndk: {
+            enabled: false,
+        },
+    },
+}
+
+cc_binary {
+    name: "avium_blockd",
+    system_ext_specific: true,
+    srcs: [
+        "main.cpp",
+        "BlockService.cpp",
+        "utils/BlockUtils.cpp",
+    ],
+    init_rc: ["avium_blockd.rc"],
+    cpp_std: "c++17",
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+    ],
+    header_libs: ["libcutils_headers"],
+    // libdm is cc_library_static in this tree; there is no libdm.so variant.
+    static_libs: [
+        "libdm",
+        "libext2_uuid",
+    ],
+    shared_libs: [
+        "libbase",
+        "libavium_utils",
+        "libbinder",
+        "libutils",
+        "liblog",
+        "libjsoncpp",
+        "avium_blockd_aidl-cpp",
+        "avium_mountns_aidl-cpp",
+    ],
+    required: [
+        "mke2fs",
+        "e2fsck",
+        "make_f2fs",
+        "fsck.f2fs",
+    ],
+}

@@ -1,0 +1,2 @@
+/system_ext/bin/avium_mountns    u:object_r:avium_mountns_exec:s0
+/data/avium/mountns(/.*)?        u:object_r:avium_mountns_source_file:s0

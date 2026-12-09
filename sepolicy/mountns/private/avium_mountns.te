@@ -1,0 +1,57 @@
+# Copyright (C) 2026 The AviumUI Project
+# SPDX-License-Identifier: Apache-2.0
+# Requires patches/0001-avium-mountns-platform-policy.patch. Keep the platform
+# attribute empty unless this daemon is installed; never disable neverallows.
+type avium_mountns, domain, coredomain, mlstrustedsubject;
+typeattribute avium_mountns avium_mountns_domain;
+type avium_mountns_exec, exec_type, file_type, system_file_type;
+type avium_mountns_service, service_manager_type;
+type avium_mountns_source_file, file_type, data_file_type, core_data_file_type;
+init_daemon_domain(avium_mountns)
+
+allow avium_mountns self:global_capability_class_set { chown sys_admin sys_chroot sys_ptrace dac_read_search };
+binder_use(avium_mountns)
+add_service(avium_mountns, avium_mountns_service)
+allow system_server avium_mountns_service:service_manager find;
+binder_call(system_server, avium_mountns)
+allow avium_mountns avium_mountns_exec:file rx_file_perms;
+allow avium_mountns self:process { fork sigkill };
+allow avium_mountns domain:process getattr;
+allow avium_mountns self:fifo_file rw_file_perms;
+allow avium_mountns domain:dir r_dir_perms;
+allow avium_mountns domain:{ file lnk_file } r_file_perms;
+allow avium_mountns proc:filesystem getattr;
+allow avium_mountns proc:file r_file_perms;
+allow avium_mountns rootfs:dir { r_dir_perms mounton };
+allow avium_mountns system_data_file:dir search;
+allow avium_mountns packages_list_file:file r_file_perms;
+allow avium_mountns { system_file_type vendor_file_type }:dir { r_dir_perms mounton };
+allow avium_mountns { system_file_type vendor_file_type }:file { getattr mounton };
+allow avium_mountns { system_file_type vendor_file_type }:lnk_file r_file_perms;
+allow avium_mountns avium_mountns_source_file:dir r_dir_perms;
+allow avium_mountns avium_mountns_source_file:file r_file_perms;
+allow avium_mountns tmpfs:dir { getattr search mounton };
+allow avium_mountns tmpfs:filesystem { mount remount unmount getattr };
+# Bind-remount and propagation changes operate on the backing filesystem.
+allow avium_mountns { rootfs labeledfs }:filesystem { remount unmount getattr };
+
+# Binder entrypoints also enforce the root/system UID in C++.
+userdebug_or_eng(`
+    allow shell avium_mountns_service:service_manager find;
+    binder_call(shell, avium_mountns)
+')
+# Read-only replacement data remains visible after the bind mount. Executable
+# replacements must come from an already executable, appropriately labeled source.
+allow { coredomain appdomain } avium_mountns_source_file:dir r_dir_perms;
+allow { coredomain appdomain } avium_mountns_source_file:file r_file_perms;
+
+# Magic mount builds a temporary merged tree, then remounts it read-only.
+type avium_mountns_magic_file, fs_type, contextmount_type, mlstrustedobject;
+allow avium_mountns tmpfs:filesystem relabelfrom;
+allow avium_mountns avium_mountns_magic_file:filesystem { mount unmount remount relabelto getattr };
+allow avium_mountns avium_mountns_magic_file:dir { create_dir_perms mounton };
+allow avium_mountns avium_mountns_magic_file:file { create_file_perms mounton };
+allow avium_mountns avium_mountns_magic_file:lnk_file create_file_perms;
+allow domain avium_mountns_magic_file:dir r_dir_perms;
+allow domain avium_mountns_magic_file:file r_file_perms;
+allow domain avium_mountns_magic_file:lnk_file r_file_perms;

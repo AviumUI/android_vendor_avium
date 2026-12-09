@@ -1,0 +1,37 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+aidl_interface {
+    name: "avium_mountns_aidl",
+    unstable: true,
+    srcs: ["aidl/org/avium/mountns/*.aidl"],
+    local_include_dir: "aidl",
+    backend: {
+        java: { platform_apis: true },
+        cpp: { enabled: true },
+        ndk: { enabled: false },
+    },
+}
+
+cc_defaults {
+    name: "avium_mountns_defaults",
+    header_libs: ["libcutils_headers"],
+    cpp_std: "c++17",
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: ["libbase", "libbinder", "libutils", "liblog", "libselinux", "avium_mountns_aidl-cpp"],
+}
+
+cc_binary {
+    name: "avium_mountns",
+    defaults: ["avium_mountns_defaults"],
+    system_ext_specific: true,
+    srcs: ["main.cpp", "MountNamespaceService.cpp", "utils/process.cpp", "utils/operations.cpp", "utils/magic_mount.cpp"],
+    init_rc: ["avium_mountns.rc"],
+}
+
+cc_binary {
+    name: "avium_mountnsctl",
+    defaults: ["avium_mountns_defaults"],
+    system_ext_specific: true,
+    srcs: ["client.cpp"],
+}

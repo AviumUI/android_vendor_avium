@@ -1,0 +1,13 @@
+service avium_blockd /system_ext/bin/avium_blockd
+    class late_start
+    user root
+    group root disk
+    capabilities SYS_ADMIN SYS_PTRACE DAC_READ_SEARCH
+
+on post-fs-data
+    mkdir /data/avium 0755 root root
+    mkdir /data/avium/blockd 0700 root root
+    mkdir /data/avium/blockd/images 0700 root root
+    restorecon_recursive /data/avium/blockd
+    mkdir /mnt/avium_blockd 0700 root root
+    restorecon /mnt/avium_blockd

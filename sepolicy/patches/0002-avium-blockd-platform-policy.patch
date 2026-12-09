@@ -1,0 +1,46 @@
+--- a/public/attributes
++++ b/public/attributes
+@@ -492,3 +492,7 @@
+ # Dedicated Avium mount namespace manager; assigned by system_ext policy.
+ attribute avium_mountns_domain;
+ expandattribute avium_mountns_domain false;
++
++# Avium block image/device manager.
++attribute avium_blockd_domain;
++expandattribute avium_blockd_domain false;
+--- a/private/domain.te
++++ b/private/domain.te
+@@ -1682,6 +1682,7 @@
+ neverallow {
+   domain
+   -avium_mountns_domain
++  -avium_blockd_domain
+   -vold
+   userdebug_or_eng(`-llkd')
+   -dumpstate
+@@ -2040,6 +2041,7 @@
+ neverallow ~{
+   dac_override_allowed
+   avium_mountns_domain
++  avium_blockd_domain
+   traced_perf
+   traced_probes
+   heapprofd
+@@ -2051,6 +2053,7 @@
+ neverallow {
+     domain
+     -avium_mountns_domain
++    -avium_blockd_domain
+     -apexd
+     -dexopt_chroot_setup
+     recovery_only(`-fastbootd')
+--- a/private/coredomain.te
++++ b/private/coredomain.te
+@@ -147,6 +147,7 @@
+   neverallow {
+     coredomain
+     -avium_mountns_domain
++    -avium_blockd_domain
+     -init
+     -vold
+   } proc:file no_rw_file_perms;

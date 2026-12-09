@@ -1,0 +1,10 @@
+service avium_mountns /system_ext/bin/avium_mountns
+    class late_start
+    user root
+    group root readproc
+    capabilities CHOWN SYS_ADMIN SYS_CHROOT SYS_PTRACE DAC_READ_SEARCH
+
+on post-fs-data
+    mkdir /data/avium 0755 root root
+    mkdir /data/avium/mountns 0700 root root
+    restorecon_recursive /data/avium/mountns

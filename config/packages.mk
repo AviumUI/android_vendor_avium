@@ -87,3 +87,23 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.biometrics.face.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.biometrics.face.xml
 endif
 
+# The Java/UI layer requires both native services.
+ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
+AVIUM_BLOCKD_ENABLED := true
+endif
+
+# Mount namespace service requires the platform policy patch documented in
+# utils/mountns/README.md before building enforcing images.
+ifneq ($(filter true,$(AVIUM_MOUNTNS_ENABLED) $(AVIUM_BLOCKD_ENABLED)),)
+PRODUCT_PACKAGES += avium_mountns avium_mountnsctl
+endif
+
+ifeq ($(AVIUM_BLOCKD_ENABLED),true)
+PRODUCT_PACKAGES += avium_blockd
+endif
+
+ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
+PRODUCT_PACKAGES += AviumMountService AviumMountManager
+PRODUCT_COPY_FILES += \
+    vendor/avium/services/mountmanager/avium_mountmanager.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/avium_mountmanager.rc
+endif

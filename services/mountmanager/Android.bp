@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0
+java_library {
+    name: "avium_mountmanager_api",
+    srcs: ["aidl/**/*.aidl"],
+    aidl: { local_include_dirs: ["aidl"] },
+    platform_apis: true,
+    installable: false,
+}
+android_app {
+    name: "AviumMountService",
+    manifest: "service/AndroidManifest.xml",
+    srcs: ["service/src/**/*.java"],
+    static_libs: ["avium_mountmanager_api", "avium_mountns_aidl-java", "avium_blockd_aidl-java"],
+    platform_apis: true,
+    certificate: "platform",
+    privileged: true,
+    system_ext_specific: true,
+}
+android_app {
+    name: "AviumMountManager",
+    manifest: "app/AndroidManifest.xml",
+    srcs: ["app/src/**/*.java"],
+    resource_dirs: ["app/res"],
+    static_libs: ["avium_mountmanager_api"],
+    platform_apis: true,
+    certificate: "platform",
+    system_ext_specific: true,
+}

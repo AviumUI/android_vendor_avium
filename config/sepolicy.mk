@@ -14,5 +14,22 @@
 # limitations under the License.
 #
 
+# The Java/UI layer requires both native services.
+ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
+AVIUM_BLOCKD_ENABLED := true
+endif
+
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
     vendor/avium/sepolicy/common/private
+
+ifneq ($(filter true,$(AVIUM_MOUNTNS_ENABLED) $(AVIUM_BLOCKD_ENABLED)),)
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += vendor/avium/sepolicy/mountns/private
+endif
+
+ifeq ($(AVIUM_BLOCKD_ENABLED),true)
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += vendor/avium/sepolicy/blockd/private
+endif
+
+ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += vendor/avium/sepolicy/mountmanager/private
+endif

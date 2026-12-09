@@ -1,0 +1,78 @@
+# Copyright (C) 2026 The AviumUI Project
+# SPDX-License-Identifier: Apache-2.0
+# Requires both saved platform patches, in their numbered order.
+type avium_blockd, domain, coredomain, mlstrustedsubject;
+typeattribute avium_blockd avium_blockd_domain;
+type avium_blockd_exec, exec_type, file_type, system_file_type;
+type avium_blockd_service, service_manager_type;
+type avium_blockd_data_file, file_type, data_file_type, core_data_file_type;
+type avium_blockd_mount_file, file_type;
+# Mounted content has a fixed read-only label, including for RW raw devices.
+# No execution permission is granted to replacement files.
+type avium_blockd_content_file, fs_type, contextmount_type, mlstrustedobject;
+init_daemon_domain(avium_blockd)
+binder_use(avium_blockd)
+add_service(avium_blockd, avium_blockd_service)
+allow system_server avium_blockd_service:service_manager find;
+binder_call(system_server, avium_blockd)
+allow avium_blockd system_server:fd use;
+allow avium_blockd avium_mountns_service:service_manager find;
+binder_call(avium_blockd, avium_mountns)
+allow avium_mountns avium_blockd:fd use;
+
+allow avium_blockd self:global_capability_class_set { sys_admin sys_ptrace dac_read_search };
+allow avium_blockd self:process { fork sigkill };
+allow avium_blockd self:fifo_file rw_file_perms;
+allow avium_blockd domain:dir r_dir_perms;
+allow avium_blockd domain:{ file lnk_file } r_file_perms;
+allow avium_blockd domain:process getattr;
+allow avium_blockd proc:file r_file_perms;
+allow avium_blockd proc_mounts:file r_file_perms;
+allow avium_blockd { proc_filesystems proc_swaps }:file r_file_perms;
+allow avium_blockd rootfs:dir { r_dir_perms mounton };
+allow avium_blockd system_data_file:dir search;
+allow avium_blockd system_data_file:file r_file_perms;
+allow avium_blockd avium_blockd_data_file:dir create_dir_perms;
+allow avium_blockd avium_blockd_data_file:file create_file_perms;
+allow avium_blockd avium_blockd_mount_file:dir { create_dir_perms mounton };
+allow avium_blockd { block_device device }:dir r_dir_perms;
+allow avium_blockd dev_type:blk_file getattr;
+allow avium_blockd loop_control_device:chr_file rw_file_perms;
+allow avium_blockd loop_device:blk_file rw_file_perms;
+allow avium_blockd dm_device:{ chr_file blk_file } rw_file_perms;
+allowxperm avium_blockd loop_control_device:chr_file ioctl { LOOP_CTL_GET_FREE };
+allowxperm avium_blockd loop_device:blk_file ioctl {
+    LOOP_GET_STATUS64 LOOP_SET_FD LOOP_SET_STATUS64 LOOP_CLR_FD
+    BLKGETSIZE BLKGETSIZE64 BLKROGET BLKSECDISCARD BLKDISCARD BLKDISCARDZEROES BLKPBSZGET BLKSSZGET
+};
+allowxperm avium_blockd dm_device:chr_file ioctl {
+    DM_VERSION DM_DEV_CREATE DM_DEV_REMOVE DM_DEV_STATUS DM_DEV_SUSPEND
+    DM_TABLE_LOAD DM_TABLE_STATUS DM_LIST_DEVICES DM_LIST_VERSIONS
+};
+allowxperm avium_blockd dm_device:blk_file ioctl {
+    BLKGETSIZE BLKGETSIZE64 BLKROGET BLKSECDISCARD BLKDISCARD BLKDISCARDZEROES BLKPBSZGET BLKSSZGET
+};
+allow avium_blockd sysfs_type:dir r_dir_perms;
+allow avium_blockd { sysfs_loop sysfs_dm sysfs_fs_ext4_features }:file r_file_perms;
+allow avium_blockd { rootfs tmpfs }:filesystem remount;
+allow avium_blockd labeledfs:filesystem { mount unmount remount relabelfrom };
+allow avium_blockd avium_blockd_content_file:filesystem { mount unmount remount relabelto };
+allow avium_blockd avium_blockd_content_file:dir r_dir_perms;
+allow avium_blockd avium_blockd_content_file:file r_file_perms;
+allow avium_blockd avium_blockd_content_file:lnk_file r_file_perms;
+# Execute fixed utility paths without a shell or a transition into fsck/e2fs.
+allow avium_blockd { e2fs_exec fsck_exec }:file rx_file_perms;
+allow avium_blockd system_file:file r_file_perms;
+
+allow domain avium_blockd_content_file:dir r_dir_perms;
+allow domain avium_blockd_content_file:file r_file_perms;
+allow domain avium_blockd_content_file:lnk_file r_file_perms;
+allow avium_mountns avium_blockd_content_file:dir mounton;
+allow avium_mountns avium_blockd_content_file:file mounton;
+allow avium_mountns avium_blockd_content_file:filesystem { remount unmount getattr };
+userdebug_or_eng(`
+    allow shell avium_blockd_service:service_manager find;
+    binder_call(shell, avium_blockd)
+    allow avium_blockd shell:fd use;
+    allow avium_blockd shell_data_file:file r_file_perms;
+')

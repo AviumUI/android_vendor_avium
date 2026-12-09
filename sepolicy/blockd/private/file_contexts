@@ -1,0 +1,3 @@
+/system_ext/bin/avium_blockd           u:object_r:avium_blockd_exec:s0
+/data/avium/blockd(/.*)?               u:object_r:avium_blockd_data_file:s0
+/mnt/avium_blockd(/.*)?                u:object_r:avium_blockd_mount_file:s0

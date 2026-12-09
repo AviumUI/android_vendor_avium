@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Only the singleton Java backend holds native daemon access; UI uses its bound AIDL.
+type avium_mountmanager, domain, coredomain, mlstrustedsubject;
+app_domain(avium_mountmanager)
+binder_use(avium_mountmanager)
+type avium_mountmanager_data_file, file_type, data_file_type, core_data_file_type, app_data_file_type;
+allow avium_mountmanager avium_mountmanager_data_file:dir create_dir_perms;
+allow avium_mountmanager avium_mountmanager_data_file:{ file lnk_file } create_file_perms;
+allow avium_mountmanager { avium_mountns_service avium_blockd_service }:service_manager find;
+binder_call(avium_mountmanager, avium_mountns)
+binder_call(avium_mountmanager, avium_blockd)
+allow { avium_mountns avium_blockd } avium_mountmanager:fd use;
+# Imported payloads have a separate non-app-data label. This permits isolated
+# app processes to read their replacement view without exposing service state.
+type avium_mountmanager_asset_file, file_type, data_file_type, core_data_file_type;
+allow avium_mountmanager avium_mountmanager_asset_file:dir create_dir_perms;
+allow avium_mountmanager avium_mountmanager_asset_file:file create_file_perms;
+allow { avium_mountns avium_blockd } avium_mountmanager_asset_file:dir r_dir_perms;
+allow { avium_mountns avium_blockd } avium_mountmanager_asset_file:file r_file_perms;
+allow { coredomain appdomain } avium_mountmanager_asset_file:dir r_dir_perms;
+allow { coredomain appdomain } avium_mountmanager_asset_file:file r_file_perms;
+# Package/activity queries and SAF content providers use normal app Binder rules.
+allow avium_mountmanager system_userdir_file:dir search;
+allow avium_mountmanager system_data_file:dir search;
+get_prop(avium_mountmanager, exported_system_prop)

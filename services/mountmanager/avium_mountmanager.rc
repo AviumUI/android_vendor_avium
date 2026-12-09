@@ -1,0 +1,5 @@
+on post-fs-data
+    mkdir /data/avium 0755 root root
+    mkdir /data/avium/mountmanager 0700 system system
+    mkdir /data/avium/mountmanager/assets 0700 system system
+    restorecon_recursive /data/avium/mountmanager

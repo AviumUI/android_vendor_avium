@@ -17,10 +17,26 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
+#include <sys/types.h>
 #include <map>
 
 namespace avium {
 namespace utils {
+
+// Resource names: 1..64 ASCII letters, digits, underscore or hyphen.
+bool IsValidResourceName(const std::string& name);
+// Even-length hex text; empty is valid (e.g. an absent salt).
+bool IsHexString(const std::string& value);
+// Positive length within [0, available), with overflow-safe bounds checks.
+bool IsRangeWithin(int64_t offset, int64_t length, int64_t available);
+// Returns zero if the block device cannot be opened or queried.
+uint64_t GetBlockDeviceSize(const std::string& path);
+// Scan process mount namespaces; unreadable mountinfo is treated as busy.
+bool IsBlockDeviceMounted(dev_t device);
+// Returns true for kernel holders or an inspection error.
+bool HasBlockDeviceHolders(const std::string& path);
+
 
 // replace the line starting with like "input=" in the given file with a new value
 bool ReplaceInputLine(const std::string& input, 

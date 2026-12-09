@@ -17,6 +17,17 @@
 #include "avium_utils.h"
 
 #include <sys/klog.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <cstring>
+#include <sys/sysmacros.h>
+#include <linux/fs.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <algorithm>
+#include <cerrno>
+#include <cctype>
+#include <android-base/unique_fd.h>
 #include <selinux/selinux.h>
 #include <fs_mgr.h>
 #include <sstream>
@@ -35,6 +46,76 @@ using android::base::ReadFileToString;
 
 namespace avium {
 namespace utils {
+
+bool IsValidResourceName(const std::string& s) {
+    return !s.empty() && s.size() <= 64 &&
+           s.find_first_not_of(
+               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") ==
+               std::string::npos;
+}
+
+bool IsHexString(const std::string& s) {
+    return s.size() % 2 == 0 && s.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+}
+
+bool IsRangeWithin(int64_t offset, int64_t length, int64_t available) {
+    return offset >= 0 && length > 0 && offset <= available && length <= available - offset;
+}
+
+uint64_t GetBlockDeviceSize(const std::string& path) {
+    android::base::unique_fd fd(open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW));
+    uint64_t bytes = 0;
+    if (fd.ok()) ioctl(fd.get(), BLKGETSIZE64, &bytes);
+    return bytes;
+}
+
+bool HasBlockDeviceHolders(const std::string& path) {
+    struct stat st{};
+    if (stat(path.c_str(), &st) || !S_ISBLK(st.st_mode)) return true;
+    std::string holders = "/sys/dev/block/" + std::to_string(major(st.st_rdev)) + ":" +
+                          std::to_string(minor(st.st_rdev)) + "/holders";
+    DIR* dir = opendir(holders.c_str());
+    if (!dir) return true;
+    bool used = false;
+    for (;;) {
+        errno = 0;
+        auto* entry = readdir(dir);
+        if (!entry) { used = errno != 0; break; }
+        if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, "..")) { used = true; break; }
+    }
+    closedir(dir);
+    return used;
+}
+
+bool IsBlockDeviceMounted(dev_t device) {
+    // Check all readable process namespaces, fail closed on unreadable mountinfo.
+    DIR* dir = opendir("/proc");
+    if (!dir) return true;
+    bool mounted = false;
+    while (auto* ent = readdir(dir)) {
+        if (!isdigit(static_cast<unsigned char>(ent->d_name[0]))) continue;
+        std::string path = std::string("/proc/") + ent->d_name + "/mountinfo", data;
+        if (!android::base::ReadFileToString(path, &data)) {
+            if (errno == ENOENT || errno == ESRCH) continue;
+            mounted = true;
+            break;
+        }
+        std::istringstream lines(data);
+        std::string line;
+        while (std::getline(lines, line)) {
+            std::istringstream fields(line);
+            std::string a, b, number;
+            fields >> a >> b >> number;
+            if (number == std::to_string(major(device)) + ":" + std::to_string(minor(device))) {
+                mounted = true;
+                break;
+            }
+        }
+        if (mounted) break;
+    }
+    closedir(dir);
+    return mounted;
+}
 
 inline std::string Trim(const std::string &s) {
     auto start = s.find_first_not_of(" \t");

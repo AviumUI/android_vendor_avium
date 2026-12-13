@@ -43,11 +43,17 @@ PRODUCT_PACKAGES += \
     BtHelper \
     Note \
     DepthWallpaperHelper \
-    AviumFreeWindow \
     AviumLyricBarCore \
     ColumbusService \
     Starmoment \
     ScreenshotEdit
+
+# Avium Pop-Up View APEX
+PRODUCT_PACKAGES += \
+    com.avium.popupview
+
+PRODUCT_APEX_SYSTEM_SERVER_JARS += \
+    com.avium.popupview:service-avium-popupview
 
 # Updater
 ifeq ($(AVIUM_IS_OFFICIAL),true)

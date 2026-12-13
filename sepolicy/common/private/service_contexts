@@ -1,8 +1,3 @@
-resolution_ext    u:object_r:resolution_ext_service:s0
-
-# Freeform
-freeform_overlay    u:object_r:freeform_service:s0
-
 # GMS Manager
 gms_manager    u:object_r:gms_manager_service:s0
 

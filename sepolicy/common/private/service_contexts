@@ -1,3 +1,5 @@
+adbroot_service    u:object_r:adbroot_service:s0
+
 # GMS Manager
 gms_manager    u:object_r:gms_manager_service:s0
 

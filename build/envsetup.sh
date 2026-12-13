@@ -241,13 +241,14 @@ function avium_build() {
         return 1
         exit 1
     fi
-    source ${ANDROID_BUILD_TOP}/vendor/lineage/vars/aosp_target_release
-    lunch lineage_$avium_device-$aosp_target_release-$avium_variant
+    source "${ANDROID_BUILD_TOP}/vendor/avium/vars/aosp_target_release"
+    if ! lunch "avium_${avium_device}-${aosp_target_release}-${avium_variant}" 2>/dev/null; then
+        lunch "lineage_${avium_device}-${aosp_target_release}-${avium_variant}"
+    fi
     if ! [ $? -eq 0 ]; then
-        echo "ERROR: Unable to locate device configuration for $avium_device" 
+        echo "ERROR: Unable to locate device configuration for $avium_device"
         echo "       Please ensure the device codename is correct and the device tree is present."
         return 1
-        exit 1
     fi
     mka "${avium_targets[@]}" -j$(nproc --all)
 }
@@ -456,15 +457,56 @@ function avium() {
         gerrit)
             avium_gerrit "$2" "$3" "$4" "$5" "$6" "$7" "$8"
             ;;
+        adapt_dt)
+            shift
+            avium_adapt_dt "$@"
+            ;;
         *)
-            echo "Usage: avium [build|get_gms|remove_gms|gerrit] [options]"
+            echo "Usage: avium [build|adapt_dt|get_gms|remove_gms|gerrit] [options]"
             echo "       build       - Build Avium for a specific device and variant"
+            echo "       adapt_dt    - Adapt a LineageOS device tree dir to vendor/avium"
             echo "       get_gms     - Download GMS files"
             echo "                     CLI mode: avium get_gms --cli [--update-local-manifests] [--run-sync]"
             echo "       remove_gms  - Remove GMS files"
             echo "       gerrit      - Gerrit utilities for AviumUI development"
             ;;
     esac
+}
+
+function mka() {
+    m "$@"
+}
+
+function breakfast() {
+    local target="$1"
+    local variant="${2:-userdebug}"
+    if [ -z "$target" ]; then
+        echo "Usage: breakfast <device> [variant]"
+        return 1
+    fi
+    source "${ANDROID_BUILD_TOP}/vendor/avium/vars/aosp_target_release"
+    if ! lunch "avium_${target}-${aosp_target_release}-${variant}" 2>/dev/null; then
+        lunch "lineage_${target}-${aosp_target_release}-${variant}"
+    fi
+}
+
+function brunch() {
+    breakfast "$@" && mka bacon
+}
+
+function avium_adapt_dt() {
+    local dt="$1"
+    if [ -z "$dt" ] || [ ! -d "$dt" ]; then
+        echo "Usage: avium adapt_dt <device_tree_path>"
+        return 1
+    fi
+    find "$dt" -type f \( -name "*.mk" -o -name "Android.bp" \) -exec sed -i \
+        -e 's|vendor/lineage/config/BoardConfigLineage\.mk|vendor/avium/config/BoardConfigAvium.mk|g' \
+        -e 's|vendor/lineage/config/|vendor/avium/config/|g' \
+        -e 's|vendor/lineage/build/|vendor/avium/build/|g' \
+        -e 's|device/lineage/sepolicy/common/sepolicy\.mk|vendor/avium/sepolicy/sepolicy.mk|g' \
+        -e 's|device/lineage/sepolicy/qcom/sepolicy\.mk|vendor/avium/sepolicy/qcom/sepolicy.mk|g' {} +
+    echo -e "${GREEN}Adapted Lineage device tree references in $dt to vendor/avium.${RESET}"
 }
 
 function merge_files() {

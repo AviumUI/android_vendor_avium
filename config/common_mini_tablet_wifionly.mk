@@ -1,0 +1,3 @@
+$(call inherit-product, vendor/avium/config/common_mobile_mini.mk)
+$(call inherit-product, vendor/avium/config/tablet.mk)
+$(call inherit-product, vendor/avium/config/wifionly.mk)

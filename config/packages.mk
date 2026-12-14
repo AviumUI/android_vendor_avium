@@ -35,7 +35,6 @@ PRODUCT_PACKAGES += \
     AviumSystemUITools \
     AviumUseful \
     MoonWidget \
-    CatShareForAvium \
     Via \
     AviumSetup \
     AviumLockscreenEdit \
@@ -43,11 +42,24 @@ PRODUCT_PACKAGES += \
     AviumPermission \
     BtHelper \
     Note \
-    DepthWallpaperHelper \
     AviumLyricBarCore \
-    ColumbusService \
-    Starmoment \
-    ScreenshotEdit
+    ColumbusService
+
+ifneq ($(wildcard packages/apps/CatShare),)
+PRODUCT_PACKAGES += CatShareForAvium
+endif
+
+ifneq ($(wildcard packages/apps/DepthWallpaperHelper),)
+PRODUCT_PACKAGES += DepthWallpaperHelper
+endif
+
+ifneq ($(wildcard packages/apps/Starmoment),)
+PRODUCT_PACKAGES += Starmoment
+endif
+
+ifneq ($(wildcard packages/apps/ScreenshotEdit),)
+PRODUCT_PACKAGES += ScreenshotEdit
+endif
 
 # Avium Pop-Up View APEX
 PRODUCT_PACKAGES += \

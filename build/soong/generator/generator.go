@@ -20,6 +20,7 @@ import (
 	"strings"
 
 	"github.com/google/blueprint"
+	"github.com/google/blueprint/pathtools"
 	"github.com/google/blueprint/proptools"
 
 	"android/soong/android"
@@ -115,6 +116,7 @@ func (g *Module) GeneratedDeps() android.Paths {
 func (g *Module) DepsMutator(ctx android.BottomUpMutatorContext) {
 	android.ExtractSourcesDeps(ctx, g.properties.Dep_files)
 	android.ExtractSourcesDeps(ctx, g.properties.Tool_files)
+	ctx.AddHostToolDependencies("sbox")
 	if g, ok := ctx.Module().(*Module); ok {
 		if len(g.properties.Tools) > 0 {
 			ctx.AddFarVariationDependencies(ctx.Config().BuildOSTarget.Variations(),
@@ -144,14 +146,13 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	tools := map[string]android.Path{}
 
 	if len(g.properties.Tools) > 0 {
-		ctx.VisitDirectDepsProxyAllowDisabled(func(proxy android.ModuleProxy) {
-			module := android.PrebuiltGetPreferred(ctx, proxy)
+		ctx.VisitDirectDepsProxyAllowDisabled(func(module android.ModuleProxy) {
 			switch ctx.OtherModuleDependencyTag(module) {
 			case hostToolDepTag:
 				tool := ctx.OtherModuleName(module)
 				var path android.OptionalPath
 
-				if t, ok := android.OtherModuleProvider(ctx, module, android.HostToolProviderInfoProvider); ok {
+				if t := android.GetHostToolInfo(ctx, module); t != nil {
 					if !android.OtherModulePointerProviderOrDefault(ctx, module, android.CommonModuleInfoProvider).Enabled {
 						if ctx.Config().AllowMissingDependencies() {
 							ctx.AddMissingDependencies([]string{tool})
@@ -210,7 +211,7 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	for _, dep_file := range g.properties.Dep_files {
 		dep_file = lineageExpandVariables(ctx, dep_file)
 		globPath := filepath.Join(depRoot, dep_file)
-		paths, err := ctx.GlobWithDeps(globPath, nil)
+		paths, err := ctx.Glob(pathtools.GlobArgs{Pattern: globPath})
 		if err != nil {
 			ctx.ModuleErrorf("unable to glob %s: %s", globPath, err.Error())
 			return
@@ -261,7 +262,7 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	manifestPath := android.PathForModuleOut(ctx, "generator.sbox.textproto")
 
 	// Use a RuleBuilder to create a rule that runs the command inside an sbox sandbox.
-	rule := android.NewRuleBuilder(pctx, ctx).Sbox(genDir, manifestPath).SandboxTools()
+	rule := android.NewRuleBuilder(pctx, ctx).Sbox(genDir, manifestPath)
 
 	rule.Command().
 		Text(rawCommand).

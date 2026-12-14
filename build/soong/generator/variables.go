@@ -2,6 +2,7 @@ package generator
 
 import (
 	"fmt"
+	"strings"
 
 	"android/soong/android"
 )
@@ -13,10 +14,11 @@ func lineageExpandVariables(ctx android.ModuleContext, in string) string {
 		if lineageVars.IsSet(name) {
 			return lineageVars.String(name), nil
 		}
-		// This variable is not for us, restore what the original
-		// variable string will have looked like for an Expand
-		// that comes later.
-		return fmt.Sprintf("$(%s)", name), nil
+		if name == "location" || strings.HasPrefix(name, "location ") || name == "genDir" {
+			// Preserve generator built-in variables for the second expansion pass.
+			return fmt.Sprintf("$(%s)", name), nil
+		}
+		return "", nil
 	})
 
 	if err != nil {

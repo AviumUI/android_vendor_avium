@@ -18,6 +18,12 @@ $(call inherit-product, device/generic/common/gsi_arm64.mk)
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
+ifneq ($(TARGET_BUILD_VARIANT),user)
+WITH_ADB_INSECURE := true
+PRODUCT_SYSTEM_EXT_PROPERTIES += \
+    persist.sys.usb.config=adb
+endif
+
 include vendor/avium/build/target/product/avium_generic_target.mk
 
 PRODUCT_USE_DYNAMIC_PARTITION_SIZE := true

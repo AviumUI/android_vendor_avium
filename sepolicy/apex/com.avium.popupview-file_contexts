@@ -1,0 +1,3 @@
+(/.*)?                     u:object_r:system_file:s0
+/javalib(/.*)?             u:object_r:system_file:s0
+/app(/.*)?                 u:object_r:system_file:s0

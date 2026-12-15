@@ -7,3 +7,25 @@ add_service(system_server, sensor_block_service);
 add_service(system_server, avium_autostart_service);
 # Clipboard Access Manager
 add_service(system_server, avium_clipboard_access_service);
+
+# Avium LOS HAL Shim Services (com.avium.loshalshim APEX)
+add_service(system_server, loshalshim_hardware_service);
+add_service(system_server, loshalshim_livedisplay_service);
+add_service(system_server, loshalshim_health_service);
+add_service(system_server, loshalshim_accessories_service);
+add_service(system_server, loshalshim_powershare_service);
+
+hal_client_domain(system_server, hal_lineage_accessories)
+hal_client_domain(system_server, hal_lineage_health)
+hal_client_domain(system_server, hal_lineage_livedisplay)
+hal_client_domain(system_server, hal_lineage_powershare)
+hal_client_domain(system_server, hal_lineage_touch)
+
+# Avium LOS HAL Shim Services (explicitly restricted to system_server/system_app/platform_app)
+allow system_server {
+    loshalshim_hardware_service
+    loshalshim_livedisplay_service
+    loshalshim_health_service
+    loshalshim_accessories_service
+    loshalshim_powershare_service
+}:service_manager find;

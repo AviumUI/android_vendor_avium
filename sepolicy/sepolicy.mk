@@ -10,6 +10,21 @@ SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS += \
 SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
     vendor/avium/sepolicy/common/private
 
+ifeq ($(TARGET_COPY_OUT_VENDOR), vendor)
+ifeq ($(BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE),)
+TARGET_USES_PREBUILT_VENDOR_SEPOLICY ?= true
+endif
+endif
+
+ifeq ($(TARGET_USES_PREBUILT_VENDOR_SEPOLICY), true)
+SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
+    vendor/avium/sepolicy/common/dynamic
+else
+BOARD_VENDOR_SEPOLICY_DIRS += \
+    vendor/avium/sepolicy/common/dynamic \
+    vendor/avium/sepolicy/common/vendor
+endif
+
 ifeq ($(BOARD_USES_QCOM_HARDWARE),true)
 include vendor/avium/sepolicy/qcom/sepolicy.mk
 endif

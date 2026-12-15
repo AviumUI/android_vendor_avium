@@ -1,0 +1,10 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+filegroup {
+    name: "com.avium.loshalshim-file_contexts",
+    srcs: [
+        "com.avium.loshalshim-file_contexts",
+    ],
+    visibility: ["//packages/modules/LosHalShim:__subpackages__"],
+}

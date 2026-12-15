@@ -21,3 +21,8 @@ else
 BOARD_SEPOLICY_M4DEFS += \
     location_domain=location
 endif
+
+ifneq ($(TARGET_USES_PREBUILT_VENDOR_SEPOLICY), true)
+BOARD_VENDOR_SEPOLICY_DIRS += \
+    vendor/avium/sepolicy/qcom/vendor
+endif

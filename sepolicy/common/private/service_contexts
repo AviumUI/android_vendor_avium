@@ -11,3 +11,10 @@ avium_autostart    u:object_r:avium_autostart_service:s0
 
 # Clipboard Access Manager
 avium_clipboard_access    u:object_r:avium_clipboard_access_service:s0
+
+# Avium LOS HAL Shim Services (com.avium.loshalshim APEX)
+loshalshim_hardware                       u:object_r:loshalshim_hardware_service:s0
+loshalshim_livedisplay                    u:object_r:loshalshim_livedisplay_service:s0
+loshalshim_health                         u:object_r:loshalshim_health_service:s0
+loshalshim_accessories                    u:object_r:loshalshim_accessories_service:s0
+loshalshim_powershare                     u:object_r:loshalshim_powershare_service:s0

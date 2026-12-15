@@ -1,0 +1,16 @@
+# Binder IPC & service manager rules for Lineage VINTF AIDL HALs
+binder_call(hal_lineage_accessories_client, hal_lineage_accessories_server)
+binder_call(hal_lineage_accessories_server, hal_lineage_accessories_client)
+hal_attribute_service(hal_lineage_accessories, hal_lineage_accessories_service)
+
+binder_call(hal_lineage_health_client, hal_lineage_health_server)
+hal_attribute_service(hal_lineage_health, hal_lineage_health_service)
+
+binder_call(hal_lineage_livedisplay_client, hal_lineage_livedisplay_server)
+hal_attribute_service(hal_lineage_livedisplay, hal_lineage_livedisplay_service)
+
+binder_call(hal_lineage_powershare_client, hal_lineage_powershare_server)
+hal_attribute_service(hal_lineage_powershare, hal_lineage_powershare_service)
+
+binder_call(hal_lineage_touch_client, hal_lineage_touch_server)
+hal_attribute_service(hal_lineage_touch, hal_lineage_touch_service)

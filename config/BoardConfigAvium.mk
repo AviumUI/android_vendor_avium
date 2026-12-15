@@ -14,10 +14,14 @@
 # limitations under the License.
 #
 
+ifndef AVIUM_BOARD_CONFIG_INCLUDED
+AVIUM_BOARD_CONFIG_INCLUDED := true
+
 # Recovery
 BOARD_USES_FULL_RECOVERY_IMAGE ?= true
 
 include vendor/avium/config/BoardConfigKernel.mk
+include vendor/avium/config/BoardConfigReservedSize.mk
 
 ifeq ($(BOARD_USES_QCOM_HARDWARE),true)
     -include hardware/qcom-caf/common/BoardConfigQcom.mk
@@ -25,3 +29,5 @@ ifeq ($(BOARD_USES_QCOM_HARDWARE),true)
 endif
 
 include vendor/avium/config/BoardConfigSoong.mk
+
+endif

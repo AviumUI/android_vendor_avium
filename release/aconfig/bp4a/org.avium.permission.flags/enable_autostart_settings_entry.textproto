@@ -1,8 +1,0 @@
-# Auto-start management still has bugs and requires further testing;
-# hide its dynamically registered Settings -> Apps entry by default.
-flag_value {
-  package: "org.avium.permission.flags"
-  name: "enable_autostart_settings_entry"
-  state: DISABLED
-  permission: READ_ONLY
-}

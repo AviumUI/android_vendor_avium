@@ -174,38 +174,38 @@ function remove_gms() {
 }
 
 function merge_file_parts() {
-    target_file="$1"
-    remerge_mode=0
+    local target_file="$1"
+    local part_prefix="$target_file"
+    local found_part=0
+    local needs_merge=0
+    local part=""
 
     if [ -z "$target_file" ]; then
         echo -e "merge_file_parts(): ${RED}ERROR: merge_file_parts() requires a target file path.${RESET}" >&2
         return 1
     fi
 
-    if [ -f "$target_file" ]; then
-        rm -rf $target_file
-        remerge_mode=1
-    fi
-
-    part_prefix="$target_file"
-    found_part=0
-
     for part in "${part_prefix}".*.part; do
         [ -e "$part" ] || continue
-
-        if [ "$found_part" -eq 0 ]; then
-            : > "$target_file"
-            found_part=1
+        found_part=1
+        if [ ! -f "$target_file" ] || [ "$part" -nt "$target_file" ]; then
+            needs_merge=1
         fi
-        cat "$part" >> "$target_file"
     done
 
     [ "$found_part" -eq 0 ] && return 0
+    [ "$needs_merge" -eq 0 ] && return 0
 
-    if [ "$remerge_mode" != "1" ]; then
+    local tmp_file="${target_file}.tmp.$$"
+    : > "$tmp_file"
+    for part in "${part_prefix}".*.part; do
+        [ -e "$part" ] || continue
+        cat "$part" >> "$tmp_file"
+    done
+    mv -f "$tmp_file" "$target_file"
+
     if [ -s "$target_file" ]; then
         echo -e "merge_file_parts(): ${GREEN}Merged: $target_file${RESET}"
-    fi
     fi
 }
 

@@ -56,4 +56,4 @@ endif # WITH_GMS
 endif # MISSING_DIRS
 
 # Pixel GSans
-$(call inherit-product, vendor/pixel/gsans/products/gsans.mk)
+$(call inherit-product-if-exists, vendor/pixel/gsans/products/gsans.mk)

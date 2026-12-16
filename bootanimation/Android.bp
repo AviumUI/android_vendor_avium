@@ -4,16 +4,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 
-java_binary_host {
-    name: "avium_bootanim_resizer",
-    srcs: ["BootAnimResizer.java"],
-    main_class: "BootAnimResizer",
-}
-
 genrule {
     name: "gen-bootanimation.zip",
     tools: [
-        "avium_bootanim_resizer",
+        "mogrify",
         "soong_zip",
     ],
     tool_files: [
@@ -35,7 +29,7 @@ genrule {
             " $(genDir)" +
             " $(location bootanimation.tar)" +
             " $(location desc.txt)" +
-            " $(location avium_bootanim_resizer)" +
+            " $(location mogrify)" +
             " $(location soong_zip)" +
             " " + height +
             " " + width +
@@ -46,7 +40,7 @@ genrule {
             " $(genDir)" +
             " $(location bootanimation.tar)" +
             " $(location desc.txt)" +
-            " $(location avium_bootanim_resizer)" +
+            " $(location mogrify)" +
             " $(location soong_zip)" +
             " 1920" +
             " 1080" +

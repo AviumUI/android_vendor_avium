@@ -72,9 +72,35 @@ SYSTEMUI_OPTIMIZE_JAVA ?= true
 # Disable vendor restrictions for Lineage device trees
 PRODUCT_RESTRICT_VENDOR_FILES := false
 
-# Screen defaults
+# Bootanimation
 TARGET_SCREEN_WIDTH ?= 1080
 TARGET_SCREEN_HEIGHT ?= 1920
+PRODUCT_PACKAGES += \
+    bootanimation.zip \
+    bootanimation-dark.zip
+
+# Storage manager
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.storage_manager.enabled=true
+
+# SystemUI dexpreopt
+PRODUCT_DEXPREOPT_SPEED_APPS += \
+    SystemUI
+
+PRODUCT_PRODUCT_PROPERTIES += \
+    dalvik.vm.systemuicompilerfilter=speed
+
+# SetupWizard theme on non-GMS builds
+ifneq ($(WITH_GMS), true)
+PRODUCT_PRODUCT_PROPERTIES += \
+    setupwizard.theme=glif_v4 \
+    setupwizard.feature.day_night_mode_enabled=true
+endif
+
+ifneq ($(TARGET_BUILD_VARIANT),user)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.ota.allow_downgrade=true
+endif
 
 # Extra CLI tools commonly expected
 PRODUCT_PACKAGES += \

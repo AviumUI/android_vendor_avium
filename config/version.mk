@@ -36,9 +36,11 @@ AVIUM_DISPLAY_VERSION := $(AVIUM_VER)-$(AVIUM_BUILD_DATE)
 # Because some devices have 'mtdoops.fingerprint' in cmdline.
 # Some device tree use LINEAGE_VERSION as default value.
 ifeq ($(AVIUM_IS_OFFICIAL),true)
+    AVIUM_RELEASETYPE := Official
     AVIUM_VERSION := $(AVIUM_VER)-$(AVIUM_BUILD_DATE)-Official
     LINEAGE_VERSION := AviumUI-Official-$(AVIUM_BUILD)-$(AVIUM_BUILD_DATE)
 else
+    AVIUM_RELEASETYPE := Unofficial
     AVIUM_VERSION := $(AVIUM_VER)-$(AVIUM_BUILD_DATE)-Unofficial
     LINEAGE_VERSION := AviumUI-Unofficial-$(AVIUM_BUILD)-$(AVIUM_BUILD_DATE)
 endif
@@ -62,9 +64,13 @@ endif
 # AviumUI version properties
 PRODUCT_PRODUCT_PROPERTIES += \
 	ro.avium.build.version=$(AVIUM_MAJOR_VERSION).$(AVIUM_MINOR_VERSION).$(AVIUM_PATCH_VERSION) \
+	ro.avium.build.date=$(AVIUM_BUILD_DATE) \
+	ro.avium.device=$(AVIUM_BUILD) \
+	ro.lineage.device=$(AVIUM_BUILD) \
 	ro.avium.display.version=$(AVIUM_DISPLAY_VERSION) \
 	ro.avium.gms_status=$(WITH_GMS) \
 	ro.avium.maintainer=$(AVIUM_MAINTAINER) \
 	ro.avium.is_official=$(AVIUM_IS_OFFICIAL) \
+	ro.avium.releasetype=$(AVIUM_RELEASETYPE) \
 	ro.avium.version=$(AVIUM_VER)
 	

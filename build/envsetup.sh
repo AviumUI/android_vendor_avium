@@ -494,6 +494,16 @@ function brunch() {
     breakfast "$@" && mka bacon
 }
 
+function repopick() {
+    local T
+    T=$(gettop)
+    if [ -z "$T" ]; then
+        echo "Couldn't locate the top of the tree. Try setting TOP."
+        return 1
+    fi
+    "$T/vendor/avium/tools/repopick.py" "$@"
+}
+
 function avium_adapt_dt() {
     local dt="$1"
     if [ -z "$dt" ] || [ ! -d "$dt" ]; then

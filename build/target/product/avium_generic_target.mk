@@ -21,6 +21,3 @@ TARGET_FORCE_OTA_PACKAGE := true
 
 # Disable soong defined system image for now
 USE_SOONG_DEFINED_SYSTEM_IMAGE := false
-
-# BPF version override for generic targets
-PRODUCT_PRODUCT_PROPERTIES += ro.bpf.kver_override=5.10.239

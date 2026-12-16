@@ -16,6 +16,16 @@
 
 TOP=$(gettop)
 
+if [ -n "$ANDROID_BUILD_TOP" ] && [ -x "${ANDROID_BUILD_TOP}/vendor/avium/tools/get_clang_version.py" ]; then
+    CLANG_VERSION=$("${ANDROID_BUILD_TOP}/vendor/avium/tools/get_clang_version.py")
+    export LLVM_AOSP_PREBUILTS_VERSION="${CLANG_VERSION}"
+fi
+
+if [ -n "$ANDROID_BUILD_TOP" ] && [ -f "${ANDROID_BUILD_TOP}/build/soong/rust/config/global.go" ]; then
+    RUST_VERSION=$(grep 'RustDefaultVersion =' "${ANDROID_BUILD_TOP}/build/soong/rust/config/global.go" | awk '{print $3}' | awk -F '"' '{print $2}')
+    export RUST_AOSP_PREBUILTS_VERSION="${RUST_VERSION}"
+fi
+
 # Colors
 RED="\033[0;31m"
 GREEN="\033[0;32m"
@@ -502,6 +512,580 @@ function repopick() {
         return 1
     fi
     "$T/vendor/avium/tools/repopick.py" "$@"
+}
+
+alias bib=breakfast
+
+function _avium_match_device() {
+    local expected="${AVIUM_BUILD:-$LINEAGE_BUILD}"
+    if [ -z "$expected" ]; then
+        return 1
+    fi
+    local dev
+    dev=$(adb shell getprop ro.avium.device 2>/dev/null | tr -d '\r')
+    if [ -z "$dev" ]; then
+        dev=$(adb shell getprop ro.lineage.device 2>/dev/null | tr -d '\r')
+    fi
+    echo "$dev" | grep -q "$expected"
+}
+
+function eat() {
+    if [ "$OUT" ]; then
+        local ZIPPATH
+        ZIPPATH=$(ls -tr "$OUT"/AviumUI-*.zip "$OUT"/lineage-*.zip 2>/dev/null | tail -1)
+        if [ -z "$ZIPPATH" ] || [ ! -f "$ZIPPATH" ]; then
+            echo "Nothing to eat"
+            return 1
+        fi
+        echo "Waiting for device..."
+        adb wait-for-device-recovery
+        echo "Found device"
+        if _avium_match_device; then
+            echo "Rebooting to sideload for install"
+            adb reboot sideload-auto-reboot
+            adb wait-for-sideload
+            adb sideload "$ZIPPATH"
+        else
+            echo "The connected device does not appear to be ${AVIUM_BUILD:-$LINEAGE_BUILD}, run away!"
+            return 1
+        fi
+        return $?
+    else
+        echo "Nothing to eat"
+        return 1
+    fi
+}
+
+function omnom() {
+    brunch "$@"
+    eat
+}
+
+function cout() {
+    if [ "$OUT" ]; then
+        cd "$OUT"
+    else
+        echo "Couldn't locate out directory. Try setting OUT."
+    fi
+}
+
+function cmka() {
+    if [ -n "$1" ]; then
+        for i in "$@"; do
+            case $i in
+                bacon|otapackage|systemimage)
+                    mka installclean
+                    mka "$i"
+                    ;;
+                *)
+                    mka "clean-$i"
+                    mka "$i"
+                    ;;
+            esac
+        done
+    else
+        mka clean
+        mka
+    fi
+}
+
+function repolastsync() {
+    local RLSPATH="$ANDROID_BUILD_TOP/.repo/.repo_fetchtimes.json"
+    local RLSLOCAL RLSUTC
+    RLSLOCAL=$(date -d "$(stat -c %z "$RLSPATH")" +"%e %b %Y, %T %Z")
+    RLSUTC=$(date -d "$(stat -c %z "$RLSPATH")" -u +"%e %b %Y, %T %Z")
+    echo "Last repo sync: $RLSLOCAL / $RLSUTC"
+}
+
+function reposync() {
+    repo sync -j 4 "$@"
+}
+
+function repodiff() {
+    if [ -z "$*" ]; then
+        echo "Usage: repodiff <ref-from> [[ref-to] [--numstat]]"
+        return
+    fi
+    diffopts=$* repo forall -c \
+        'echo "$REPO_PATH ($REPO_REMOTE)"; git diff ${diffopts} 2>/dev/null ;'
+}
+
+function sort-blobs-list() {
+    local T
+    T=$(gettop)
+    "$T/tools/extract-utils/sort-blobs-list.py" "$@"
+}
+
+function aospremote() {
+    local T
+    T=$(git rev-parse --show-toplevel 2>/dev/null)
+    if [ -z "$T" ]; then
+        echo "Git repository not found. Please run this from the directory of the Android repository you wish to set up."
+        return 1
+    fi
+    git remote rm aosp 2>/dev/null
+
+    if [ -f "$T/.gitupstream" ]; then
+        local REMOTE
+        REMOTE=$(cut -d ' ' -f 1 "$T/.gitupstream")
+        git remote add aosp "${REMOTE}"
+    else
+        local PROJECT PFX=""
+        PROJECT=$(pwd -P | sed -e "s#$ANDROID_BUILD_TOP/##; s#-caf.*##; s#/default##")
+        if [ "$PROJECT" = "build/make" ]; then
+            PROJECT="build"
+        fi
+        if echo "$PROJECT" | grep -qv "^device"; then
+            PFX="platform/"
+        fi
+        git remote add aosp "https://android.googlesource.com/$PFX$PROJECT"
+    fi
+    echo "Remote 'aosp' created"
+}
+
+function cloremote() {
+    local T
+    T=$(git rev-parse --show-toplevel 2>/dev/null)
+    if [ -z "$T" ]; then
+        echo "Git repository not found. Please run this from the directory of the Android repository you wish to set up."
+        return 1
+    fi
+    git remote rm clo 2>/dev/null
+
+    if [ -f "$T/.gitupstream" ]; then
+        local REMOTE
+        REMOTE=$(cut -d ' ' -f 1 "$T/.gitupstream")
+        git remote add clo "${REMOTE}"
+    else
+        local PROJECT PFX=""
+        PROJECT=$(pwd -P | sed -e "s#$ANDROID_BUILD_TOP/##; s#-caf.*##; s#/default##")
+        if [ "$PROJECT" = "build/make" ]; then
+            PROJECT="build_repo"
+        fi
+        if [[ "$PROJECT" =~ "qcom/opensource" ]]; then
+            PROJECT=$(echo "$PROJECT" | sed -e "s#qcom/opensource#qcom-opensource#")
+        fi
+        if echo "$PROJECT" | grep -qv "^device"; then
+            PFX="platform/"
+        fi
+        git remote add clo "https://git.codelinaro.org/clo/la/$PFX$PROJECT"
+    fi
+    echo "Remote 'clo' created"
+}
+
+function githubremote() {
+    if ! git rev-parse --git-dir &>/dev/null; then
+        echo ".git directory not found. Please run this from the root directory of the Android repository you wish to set up."
+        return 1
+    fi
+    git remote rm github 2>/dev/null
+    local REMOTE
+    REMOTE=$(git config --get remote.aosp.projectname)
+    if [ -z "$REMOTE" ]; then
+        REMOTE=$(git config --get remote.clo.projectname)
+    fi
+    local PROJECT
+    PROJECT=$(echo "$REMOTE" | sed -e "s#platform/#android/#g; s#/#_#g")
+    git remote add github "https://github.com/LineageOS/$PROJECT"
+    echo "Remote 'github' created"
+}
+
+function aviumremote() {
+    if ! git rev-parse --git-dir &>/dev/null; then
+        echo ".git directory not found. Please run this from the root directory of the Android repository you wish to set up."
+        return 1
+    fi
+    git remote rm avium 2>/dev/null
+    local PROJECT
+    PROJECT=$(pwd -P | sed -e "s#$ANDROID_BUILD_TOP/##; s#/#_#g")
+    if [ "$PROJECT" = "build_make" ]; then
+        PROJECT="build"
+    fi
+    git remote add avium "https://github.com/AviumUI/android_$PROJECT"
+    echo "Remote 'avium' created"
+}
+
+function privateremote() {
+    if ! git rev-parse --git-dir &>/dev/null; then
+        echo ".git directory not found. Please run this from the root directory of the Android repository you wish to set up."
+        return 1
+    fi
+    git remote rm private 2>/dev/null
+    local PROJECT
+    PROJECT=$(git config --get remote.github.projectname)
+    git remote add private "git@github.com:$PROJECT.git"
+    echo "Remote 'private' created"
+}
+
+function installboot() {
+    if [ ! -e "$OUT/recovery/root/system/etc/recovery.fstab" ]; then
+        echo "No recovery.fstab found. Build recovery first."
+        return 1
+    fi
+    if [ ! -e "$OUT/boot.img" ]; then
+        echo "No boot.img found. Run make bootimage first."
+        return 1
+    fi
+    local PARTITION
+    PARTITION=$(grep "^/boot" "$OUT/recovery/root/system/etc/recovery.fstab" | awk '{print $3}')
+    if [ -z "$PARTITION" ]; then
+        PARTITION=$(grep "[[:space:]]/boot[[:space:]]" "$OUT/recovery/root/system/etc/recovery.fstab" | awk '{print $1}')
+        if [ -z "$PARTITION" ]; then
+            echo "Unable to determine boot partition."
+            return 1
+        fi
+    fi
+    adb wait-for-device-recovery
+    adb root
+    adb wait-for-device-recovery
+    if _avium_match_device; then
+        adb push "$OUT/boot.img" /cache/
+        adb shell dd if=/cache/boot.img of="$PARTITION"
+        adb shell rm -rf /cache/boot.img
+        echo "Installation complete."
+    else
+        echo "The connected device does not appear to be ${AVIUM_BUILD:-$LINEAGE_BUILD}, run away!"
+        return 1
+    fi
+}
+
+function installrecovery() {
+    if [ ! -e "$OUT/recovery/root/system/etc/recovery.fstab" ]; then
+        echo "No recovery.fstab found. Build recovery first."
+        return 1
+    fi
+    if [ ! -e "$OUT/recovery.img" ]; then
+        echo "No recovery.img found. Run make recoveryimage first."
+        return 1
+    fi
+    local PARTITION
+    PARTITION=$(grep "^/recovery" "$OUT/recovery/root/system/etc/recovery.fstab" | awk '{print $3}')
+    if [ -z "$PARTITION" ]; then
+        PARTITION=$(grep "[[:space:]]/recovery[[:space:]]" "$OUT/recovery/root/system/etc/recovery.fstab" | awk '{print $1}')
+        if [ -z "$PARTITION" ]; then
+            echo "Unable to determine recovery partition."
+            return 1
+        fi
+    fi
+    adb wait-for-device-recovery
+    adb root
+    adb wait-for-device-recovery
+    if _avium_match_device; then
+        adb push "$OUT/recovery.img" /cache/
+        adb shell dd if=/cache/recovery.img of="$PARTITION"
+        adb shell rm -rf /cache/recovery.img
+        echo "Installation complete."
+    else
+        echo "The connected device does not appear to be ${AVIUM_BUILD:-$LINEAGE_BUILD}, run away!"
+        return 1
+    fi
+}
+
+function _adb_connected() {
+    {
+        if [[ "$(adb get-state)" == device ]]; then
+            return 0
+        fi
+    } 2>/dev/null
+    return 1
+}
+
+function dopush() {
+    local func=$1
+    shift
+
+    adb start-server
+    if ! _adb_connected; then
+        echo "No device is online. Waiting for one..."
+        echo "Please connect USB and/or enable USB debugging"
+        until _adb_connected; do
+            sleep 1
+        done
+        echo "Device Found."
+    fi
+
+    if _avium_match_device || [ "$FORCE_PUSH" = "true" ]; then
+        local TCPIPPORT
+        TCPIPPORT=$(adb devices \
+            | grep -E '^(([a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])\.)*([A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]):[0-9]+[^0-9]+' \
+            | head -1 | awk '{print $1}')
+        adb root &>/dev/null
+        sleep 0.3
+        if [ -n "$TCPIPPORT" ]; then
+            adb connect "$TCPIPPORT"
+        fi
+        adb wait-for-device &>/dev/null
+        adb remount &>/dev/null
+
+        mkdir -p "$OUT"
+        ($func "$@" | tee "$OUT/.log"; return "${PIPESTATUS[0]}")
+        local ret=$?
+        if [ $ret -ne 0 ]; then
+            rm -f "$OUT/.log"
+            return $ret
+        fi
+
+        local is_gnu_sed LOC
+        is_gnu_sed=$(sed --version 2>/dev/null | head -1 | grep -c GNU)
+
+        if [ "$is_gnu_sed" -gt 0 ]; then
+            LOC="$(sed -r -e 's/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g' -e 's/^\[ {0,2}[0-9]{1,3}% [0-9]{1,6}\/[0-9]{1,6}( [0-9]{0,2}?h?[0-9]{0,2}?m?[0-9]{0,2}s remaining)?\] +//' "$OUT/.log" \
+                | grep '^Install: ' | cut -d ':' -f 2)"
+            LOC="$LOC $(sed -r -e 's/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g' -e 's/^\[ {0,2}[0-9]{1,3}% [0-9]{1,6}\/[0-9]{1,6}( [0-9]{0,2}?h?[0-9]{0,2}?m?[0-9]{0,2}s remaining)?\] +//' "$OUT/.log" \
+                | grep '^Copy: ' | cut -d ':' -f 2)"
+        else
+            LOC="$(sed -E "s/"$'\E'"\[([0-9]{1,3}((;[0-9]{1,3})*)?)?[m|K]//g" -E "s/^\[ {0,2}[0-9]{1,3}% [0-9]{1,6}\/[0-9]{1,6}( [0-9]{0,2}?h?[0-9]{0,2}?m?[0-9]{0,2}s remaining)?\] +//" "$OUT/.log" \
+                | grep '^Install: ' | cut -d ':' -f 2)"
+            LOC="$LOC $(sed -E "s/"$'\E'"\[([0-9]{1,3}((;[0-9]{1,3})*)?)?[m|K]//g" -E "s/^\[ {0,2}[0-9]{1,3}% [0-9]{1,6}\/[0-9]{1,6}( [0-9]{0,2}?h?[0-9]{0,2}?m?[0-9]{0,2}s remaining)?\] +//" "$OUT/.log" \
+                | grep '^Copy: ' | cut -d ':' -f 2)"
+        fi
+
+        local CHKPERM=""
+        if [ -n "$(echo "$LOC" | grep -E '(^|\s)/data')" ]; then
+            CHKPERM="/data/local/tmp/chkfileperm.sh"
+            cat <<'EOF' > "$OUT/.chkfileperm.sh"
+#!/system/bin/sh
+FILE=$@
+if [ -e $FILE ]; then
+    ls -l $FILE | awk '{k=0;for(i=0;i<=8;i++)k+=((substr($1,i+2,1)~/[rwx]/)*2^(8-i));if(k)printf("%0o ",k);print}' | cut -d ' ' -f1
+fi
+EOF
+            echo "Pushing file permissions checker to device"
+            adb push "$OUT/.chkfileperm.sh" "$CHKPERM"
+            adb shell chmod 755 "$CHKPERM"
+            rm -f "$OUT/.chkfileperm.sh"
+        fi
+
+        local RELOUT stop_n_start=false TARGET FILE OLDPERM OLDOWN OLDGRP
+        RELOUT=$(echo "$OUT" | sed "s#^${ANDROID_BUILD_TOP}/##")
+
+        for TARGET in $(echo "$LOC" | tr " " "\n" | sed "s#.*${RELOUT}##" | sort -u); do
+            case $TARGET in
+                /system/*|/system_ext/*|/data/*|/odm/*|/oem/*|/product/*|/product_services/*|/vendor/*)
+                    FILE=$OUT$TARGET
+                    ;;
+                *) continue ;;
+            esac
+
+            case $TARGET in
+                /data/*)
+                    if [ -n "$CHKPERM" ]; then
+                        OLDPERM=$(adb shell "$CHKPERM" "$TARGET" | tr -d '\r\n')
+                        OLDOWN=$(adb shell ls -al "$TARGET" | awk '{print $2}')
+                        OLDGRP=$(adb shell ls -al "$TARGET" | awk '{print $3}')
+                    fi
+                    echo "Pushing: $TARGET"
+                    adb push "$FILE" "$TARGET"
+                    if [ -n "$OLDPERM" ]; then
+                        echo "Setting file permissions: $OLDPERM, $OLDOWN:$OLDGRP"
+                        adb shell chown "$OLDOWN:$OLDGRP" "$TARGET"
+                        adb shell chmod "$OLDPERM" "$TARGET"
+                    else
+                        echo "$TARGET did not exist previously, you should set file permissions manually"
+                    fi
+                    adb shell restorecon "$TARGET"
+                    ;;
+                */SystemUI.apk|*/framework/*)
+                    if ! $stop_n_start; then
+                        adb shell stop
+                        stop_n_start=true
+                    fi
+                    echo "Pushing: $TARGET"
+                    adb push "$FILE" "$TARGET"
+                    ;;
+                *)
+                    echo "Pushing: $TARGET"
+                    adb push "$FILE" "$TARGET"
+                    ;;
+            esac
+        done
+        if [ -n "$CHKPERM" ]; then
+            adb shell rm "$CHKPERM"
+        fi
+        if $stop_n_start; then
+            adb shell start
+        fi
+        rm -f "$OUT/.log"
+        return 0
+    else
+        echo "The connected device does not appear to be ${AVIUM_BUILD:-$LINEAGE_BUILD}, run away!"
+        return 1
+    fi
+}
+
+alias mmp='dopush mm'
+alias mmmp='dopush mmm'
+alias mmap='dopush mma'
+alias mmmap='dopush mmma'
+alias mkap='dopush mka'
+alias cmkap='dopush cmka'
+
+function dddclient() {
+    local OUT_ROOT OUT_SYMBOLS OUT_SO_SYMBOLS OUT_VENDOR_SO_SYMBOLS OUT_EXE_SYMBOLS PREBUILTS ARCH GDB GDB64
+    OUT_ROOT=$(get_abs_build_var PRODUCT_OUT)
+    OUT_SYMBOLS=$(get_abs_build_var TARGET_OUT_UNSTRIPPED)
+    OUT_SO_SYMBOLS=$(get_abs_build_var TARGET_OUT_SHARED_LIBRARIES_UNSTRIPPED)
+    OUT_VENDOR_SO_SYMBOLS=$(get_abs_build_var TARGET_OUT_VENDOR_SHARED_LIBRARIES_UNSTRIPPED)
+    OUT_EXE_SYMBOLS=$(get_symbols_directory)
+    PREBUILTS=$(get_abs_build_var ANDROID_PREBUILTS)
+    ARCH=$(_get_build_var_cached TARGET_ARCH)
+    case "$ARCH" in
+        arm) GDB=arm-linux-androideabi-gdb;;
+        arm64) GDB=arm-linux-androideabi-gdb; GDB64=aarch64-linux-android-gdb;;
+        mips|mips64) GDB=mips64el-linux-android-gdb;;
+        x86) GDB=x86_64-linux-android-gdb;;
+        x86_64) GDB=x86_64-linux-android-gdb;;
+        *) echo "Unknown arch $ARCH"; return 1;;
+    esac
+
+    if [ -n "$OUT_ROOT" ] && [ -n "$PREBUILTS" ]; then
+        local EXE="${1:-app_process}"
+        if [[ $EXE =~ ^[^/].* ]]; then
+            EXE="system/bin/$EXE"
+        fi
+        local PORT="${2:-:5039}"
+        local PID="$3"
+        local USE64BIT=""
+        if [ -n "$PID" ]; then
+            if [[ ! "$PID" =~ ^[0-9]+$ ]]; then
+                PID=$(pid "$3")
+                if [[ ! "$PID" =~ ^[0-9]+$ ]]; then
+                    PID=$(adb shell ps | \grep "$3" | \grep -v ":" | awk '{print $2}')
+                    if [[ ! "$PID" =~ ^[0-9]+$ ]]; then
+                        echo "Couldn't resolve '$3' to single PID"
+                        return 1
+                    fi
+                fi
+            fi
+            adb forward "tcp$PORT" "tcp$PORT"
+            USE64BIT="$(is64bit "$PID")"
+            adb shell "gdbserver$USE64BIT" "$PORT" --attach "$PID" &
+            sleep 2
+        else
+            echo "If you haven't done so already, run on device:"
+            echo "    gdbserver $PORT /system/bin/$EXE  or  gdbserver $PORT --attach <PID>"
+        fi
+
+        OUT_SO_SYMBOLS=$OUT_SO_SYMBOLS$USE64BIT
+        OUT_VENDOR_SO_SYMBOLS=$OUT_VENDOR_SO_SYMBOLS$USE64BIT
+
+        {
+            echo "set solib-absolute-prefix $OUT_SYMBOLS"
+            echo "set solib-search-path $OUT_SO_SYMBOLS:$OUT_SO_SYMBOLS/hw:$OUT_SO_SYMBOLS/ssl/engines:$OUT_SO_SYMBOLS/drm:$OUT_SO_SYMBOLS/egl:$OUT_SO_SYMBOLS/soundfx:$OUT_VENDOR_SO_SYMBOLS:$OUT_VENDOR_SO_SYMBOLS/hw:$OUT_VENDOR_SO_SYMBOLS/egl"
+            echo "source $ANDROID_BUILD_TOP/development/scripts/gdb/dalvik.gdb"
+            echo "target remote $PORT"
+            if [[ $EXE =~ (^|/)(app_process|dalvikvm)(|32|64)$ ]]; then
+                echo "art-on"
+            fi
+            echo ""
+        } >| "$OUT_ROOT/gdbclient.cmds"
+
+        local WHICH_GDB
+        if [ -n "$USE64BIT" ]; then
+            WHICH_GDB=$ANDROID_TOOLCHAIN/$GDB64
+        elif [ -z "$(_get_build_var_cached TARGET_2ND_ARCH)" ]; then
+            WHICH_GDB=$ANDROID_TOOLCHAIN/$GDB
+        else
+            WHICH_GDB=$ANDROID_TOOLCHAIN_2ND_ARCH/$GDB
+        fi
+        ddd --debugger "$WHICH_GDB" -x "$OUT_ROOT/gdbclient.cmds" "$OUT_EXE_SYMBOLS/$EXE"
+    else
+        echo "Unable to determine build system output dir."
+    fi
+}
+
+function fixup_common_out_dir() {
+    local common_out_dir target_device common_target_out
+    common_out_dir=$(_get_build_var_cached OUT_DIR)/target/common
+    target_device=$(_get_build_var_cached TARGET_DEVICE)
+    common_target_out=common-${target_device}
+    if [ -n "$LINEAGE_FIXUP_COMMON_OUT" ] || [ -n "$AVIUM_FIXUP_COMMON_OUT" ]; then
+        if [ -d "${common_out_dir}" ] && [ ! -L "${common_out_dir}" ]; then
+            mv "${common_out_dir}" "${common_out_dir}-${target_device}"
+            ln -s "${common_target_out}" "${common_out_dir}"
+        else
+            [ -L "${common_out_dir}" ] && rm "${common_out_dir}"
+            mkdir -p "${common_out_dir}-${target_device}"
+            ln -s "${common_target_out}" "${common_out_dir}"
+        fi
+    else
+        [ -L "${common_out_dir}" ] && rm "${common_out_dir}"
+        mkdir -p "${common_out_dir}"
+    fi
+}
+
+function build_kernel() {
+    if [[ "${SKIP_KERNEL_BUILD}" == "true" || "${SKIP_KERNEL_BUILD}" == "1" ]]; then
+        echo "Skipping kernel build"
+        return
+    fi
+    local lineage_version="lineage-$(_get_build_var_cached PRODUCT_VERSION_MAJOR).$(_get_build_var_cached PRODUCT_VERSION_MINOR)"
+    local target_kernel_device target_kernel_dir target_kernel_source KERNEL_BUILD_TOP
+    target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)"
+    target_kernel_dir="${ANDROID_BUILD_TOP}/$(_get_build_var_cached TARGET_KERNEL_DIR)"
+    target_kernel_source="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_SOURCE)"
+    KERNEL_BUILD_TOP="${ANDROID_BUILD_TOP}/out-kernel/${target_kernel_source}"
+
+    if [ ! -d "${KERNEL_BUILD_TOP}/.repo" ]; then
+        echo "Kernel source ${KERNEL_BUILD_TOP} is missing, preparing folder structure"
+        mkdir -p "${KERNEL_BUILD_TOP}/.repo"
+        cp -R "${ANDROID_BUILD_TOP}/.repo/repo" "${KERNEL_BUILD_TOP}/.repo/repo"
+        if [ -n "${KERNEL_REPO_PROJECT_OBJECTS_DIR}" ]; then
+            mkdir -p "${KERNEL_REPO_PROJECT_OBJECTS_DIR}"
+            ln -sf "${KERNEL_REPO_PROJECT_OBJECTS_DIR}" "${KERNEL_BUILD_TOP}/.repo/project-objects"
+        fi
+        if [ -n "${KERNEL_REPO_PROJECTS_DIR}" ]; then
+            mkdir -p "${KERNEL_REPO_PROJECTS_DIR}"
+            ln -sf "${KERNEL_REPO_PROJECTS_DIR}" "${KERNEL_BUILD_TOP}/.repo/projects"
+        fi
+        touch "${KERNEL_BUILD_TOP}/.out-dir"
+    fi
+
+    pushd "${KERNEL_BUILD_TOP}" >/dev/null || return 1
+    if [[ "${SKIP_KERNEL_SYNC}" != "true" && "${SKIP_KERNEL_SYNC}" != "1" ]]; then
+        echo "Syncing ${KERNEL_BUILD_TOP}"
+        local target_kernel_manifest
+        target_kernel_manifest=$(echo "android_kernel_${target_kernel_source}_manifest" | tr / _)
+        local repo_init_args=("-b" "${lineage_version}")
+        if [ -n "${LINEAGE_MIRROR}" ]; then
+            repo_init_args+=("--reference" "${LINEAGE_MIRROR}")
+        fi
+        if [ -n "${REPO_VERSION}" ]; then
+            repo_init_args+=("--repo-rev" "${REPO_VERSION}")
+        fi
+        yes | repo init -u "https://github.com/LineageOS/${target_kernel_manifest}.git" "${repo_init_args[@]}" || [ $? -eq 141 ]
+        if [ $? -ne 0 ]; then
+            echo "Kernel source repo init failed"
+            popd >/dev/null
+            return 1
+        fi
+        if ! repo sync --detach --force-sync; then
+            echo "Kernel source repo sync failed"
+            popd >/dev/null
+            return 1
+        fi
+    fi
+    if [ -d "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist" ]; then
+        rm -rf "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist"
+    fi
+    if ! ./build_"${target_kernel_device}".sh; then
+        popd >/dev/null
+        return 1
+    fi
+    popd >/dev/null
+
+    if [ -d "${target_kernel_dir}" ]; then
+        local find_args=("-maxdepth" "1" "-type" "f" "!" "-name" ".gitignore")
+        if [[ "$(_get_build_var_cached TARGET_PROVIDES_STATIC_MODULE_LISTS)" == "true" ]]; then
+            find_args+=("!" "-name" "*.modules.load*" "!" "-name" "*.modules.blocklist")
+        fi
+        find "${target_kernel_dir}" "${find_args[@]}" -delete
+    fi
+
+    mkdir -p "${target_kernel_dir}"
+    cp -a "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist/"* "${target_kernel_dir}/"
+    chmod -x "${target_kernel_dir}/"*
+    echo "Kernel build output copied to ${target_kernel_dir}/"
 }
 
 function avium_adapt_dt() {

@@ -45,4 +45,57 @@
     <!-- Whether glanceable hub is enabled by default. -->
     <bool name="config_glanceableHubEnabledByDefault">true</bool>
 
+    <!-- Whether this device is supporting the microphone and camera privacy toggles -->
+    <bool name="config_supportsMicToggle">true</bool>
+    <bool name="config_supportsCamToggle">true</bool>
+
+    <!-- Enable Doze / auto power modes like Pixel -->
+    <bool name="config_enableAutoPowerModes">true</bool>
+
+    <!-- Hardware-accelerated display color transforms (Night Light / Extra Dim / Grayscale) -->
+    <bool name="config_setColorTransformAccelerated">true</bool>
+
+    <!-- Crisp haptic feedback when dragging text handles -->
+    <bool name="config_enableHapticTextHandle">true</bool>
+
+    <!-- Show gestural navigation visual hints -->
+    <bool name="config_showGesturalNavigationHints">true</bool>
+
+    <!-- Enable Material You safety protection badge -->
+    <bool name="config_safetyProtectionEnabled">true</bool>
+
+    <!-- Enable Android desktop mode support -->
+    <bool name="config_isDesktopModeSupported">true</bool>
+
+    <!-- Grant Launcher3 default notification listener access for notification dots -->
+    <string name="config_defaultListenerAccessPackages" translatable="false">com.android.launcher3</string>
+
+    <!-- Power button and key chord behavior (1 = Global actions / 1 = Mute toggle) -->
+    <integer name="config_longPressOnPowerBehavior">1</integer>
+    <integer name="config_keyChordPowerVolumeUp">1</integer>
+
+    <!-- Messaging packages allowed in Pixel Conversation notification space -->
+    <string-array name="config_notificationMsgPkgsAllowedAsConvos" translatable="false">
+        <item>com.facebook.orca</item>
+        <item>com.instagram.android</item>
+        <item>com.whatsapp</item>
+        <item>com.snapchat.android</item>
+        <item>jp.naver.line.android</item>
+        <item>com.kakao.talk</item>
+        <item>com.discord</item>
+        <item>org.thoughtcrime.securesms</item>
+        <item>com.groupme.android</item>
+        <item>org.telegram.messenger</item>
+        <item>com.twitter.android</item>
+        <item>com.viber.voip</item>
+        <item>com.linkedin.android</item>
+        <item>com.tencent.mm</item>
+        <item>nekox.messenger</item>
+        <item>org.telegram.plus</item>
+        <item>org.thunderdog.challegram</item>
+        <item>im.vector.app</item>
+        <item>cx.ring</item>
+        <item>org.briarproject.briar.android</item>
+    </string-array>
+
 </resources>

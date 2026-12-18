@@ -19,4 +19,13 @@
     <string name="config_avium_hide_sysapp_notifs_default" translatable="false">org.avium.systemuiex,org.avium.aviumuseful,org.avium.alivenotifscore</string>
     <!-- Default value for AVIUM_DISABLE_SENSOR_APPS -->
     <string name="config_avium_disable_sensor_apps_default" translatable="false"></string>
+
+    <!-- Enable Wi-Fi by default on first boot -->
+    <bool name="def_wifi_on">true</bool>
+
+    <!-- Skip legacy first-time immersive mode confirmation popup -->
+    <string name="def_immersive_mode_confirmations" translatable="false">confirmed</string>
+
+    <!-- Show vibrate icon in status bar by default -->
+    <integer name="def_statusBarVibrateIconEnabled">1</integer>
 </resources>

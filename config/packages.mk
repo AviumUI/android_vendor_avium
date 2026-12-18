@@ -50,6 +50,9 @@ PRODUCT_PACKAGES += \
     Starmoment \
     ScreenshotEdit
 
+# Avium Pop-Up View APEX
+$(call inherit-product-if-exists, packages/modules/AviumPopUpView/popupview.mk)
+
 # Updater
 ifeq ($(AVIUM_IS_OFFICIAL),true)
 PRODUCT_PACKAGES += \

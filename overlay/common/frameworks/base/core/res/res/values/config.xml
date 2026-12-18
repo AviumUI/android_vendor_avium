@@ -26,4 +26,23 @@
     <!-- Default value for AVIUM_HIDE_SYSAPP_NOTIFS -->
     <string name="config_avium_hide_sysapp_notifs_default" translatable="false">org.avium.systemuiex,org.avium.aviumuseful,org.avium.alivenotifscore</string>
 
+    <!-- Set adaptive icon mask to circle to match Pixel experience -->
+    <string name="config_icon_mask" translatable="false">"M50 0A50 50,0,1,1,50 100A50 50,0,1,1,50 0"</string>
+
+    <!-- Flag indicating whether round icons should be parsed from the application manifest. -->
+    <bool name="config_useRoundIcon">true</bool>
+
+    <!-- Whether action menu items should be displayed in ALLCAPS or not. -->
+    <bool name="config_buttonTextAllCaps">false</bool>
+
+    <!-- Wallpaper cropper package. Used as the default cropper if the active launcher doesn't
+         handle wallpaper cropping. -->
+    <string name="config_wallpaperCropperPackage" translatable="false">com.android.wallpaper</string>
+
+    <!-- Whether to enable glanceable hub features on this device. -->
+    <bool name="config_glanceableHubEnabled">true</bool>
+
+    <!-- Whether glanceable hub is enabled by default. -->
+    <bool name="config_glanceableHubEnabledByDefault">true</bool>
+
 </resources>

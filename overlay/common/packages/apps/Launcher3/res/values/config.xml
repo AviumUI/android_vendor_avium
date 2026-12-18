@@ -17,4 +17,8 @@
 <resources>
     <!-- Launch ThemePicker directly from Launcher3 Wallpaper & style shortcut -->
     <string name="wallpaper_picker_package" translatable="false">com.android.wallpaper</string>
+
+    <!-- Enable Pixel dynamic clock and calendar icons when Google Clock / Calendar are present -->
+    <string name="clock_component_name" translatable="false">com.google.android.deskclock/com.android.deskclock.DeskClock</string>
+    <string name="calendar_component_name" translatable="false">com.google.android.calendar/com.android.calendar.AllInOneActivity</string>
 </resources>

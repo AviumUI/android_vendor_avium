@@ -66,6 +66,17 @@
 
     <!-- Enable Android desktop mode support -->
     <bool name="config_isDesktopModeSupported">true</bool>
+    <bool name="config_isDesktopModeDevOptionSupported">true</bool>
+    <integer name="config_maxDesktopWindowingActiveTasks">5</integer>
+
+    <!-- Always support non-resizable apps in multi-window / freeform modes -->
+    <integer name="config_supportsNonResizableMultiWindow">1</integer>
+
+    <!-- Wake screen briefly when unplugging charger (Pixel behavior) -->
+    <bool name="config_unplugTurnsOnScreen">true</bool>
+
+    <!-- Enable Wireless Display (Miracast / Cast) support -->
+    <bool name="config_enableWifiDisplay">true</bool>
 
     <!-- Grant Launcher3 default notification listener access for notification dots -->
     <string name="config_defaultListenerAccessPackages" translatable="false">com.android.launcher3</string>

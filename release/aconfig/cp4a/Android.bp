@@ -13,6 +13,9 @@ aconfig_value_set {
         "aconfig-values-cp4a-com.android.settings.flags-all",
         "aconfig-values-cp4a-com.android.settingslib.flags-all",
         "aconfig-values-cp4a-com.android.systemui-all",
+        "aconfig-values-cp4a-com.android.systemui.shared-all",
+        "aconfig-values-cp4a-com.android.wallpaper-all",
+        "aconfig-values-cp4a-com.android.window.flags-all",
         "aconfig-values-cp4a-com.android.wm.shell-all",
     ],
 }

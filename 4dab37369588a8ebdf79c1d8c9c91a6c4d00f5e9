@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "6c564949_66b3ded9",
+        "filename": "build/soong/generator/generator.go",
+        "patchSetId": 2
+      },
+      "lineNbr": 149,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:27Z",
+      "side": 1,
+      "message": "第 119 行新增了 ctx.AddHostToolDependencies(\"sbox\")（使用 android 包内部依赖标签），此处遍历所有直接依赖时无法匹配本包私有的 hostToolDepTag，也非 SourceDepTag，会使任何设置 tools 的 lineage_generator 模块直接报错 \"unknown dependency on \\\"sbox\\\"\"。建议改用 VisitDirectDepsProxyWithTag(hostToolDepTag, ...) 或跳过 sbox 依赖。",
+      "revId": "4dab37369588a8ebdf79c1d8c9c91a6c4d00f5e9",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}

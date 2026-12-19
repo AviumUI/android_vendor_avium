@@ -5,3 +5,10 @@ gms_manager    u:object_r:gms_manager_service:s0
 
 # Sensor Block
 sensor_block    u:object_r:sensor_block_service:s0
+
+# Avium LOS HAL Shim Services (com.avium.loshalshim APEX)
+loshalshim_hardware                       u:object_r:loshalshim_hardware_service:s0
+loshalshim_livedisplay                    u:object_r:loshalshim_livedisplay_service:s0
+loshalshim_health                         u:object_r:loshalshim_health_service:s0
+loshalshim_accessories                    u:object_r:loshalshim_accessories_service:s0
+loshalshim_powershare                     u:object_r:loshalshim_powershare_service:s0

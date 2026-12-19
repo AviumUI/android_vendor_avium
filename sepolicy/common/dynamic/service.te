@@ -1,0 +1,6 @@
+# Lineage VINTF AIDL HAL service types
+type hal_lineage_accessories_service, hal_service_type, service_manager_type;
+type hal_lineage_health_service, hal_service_type, service_manager_type;
+type hal_lineage_livedisplay_service, hal_service_type, service_manager_type;
+type hal_lineage_powershare_service, hal_service_type, service_manager_type;
+type hal_lineage_touch_service, hal_service_type, service_manager_type;

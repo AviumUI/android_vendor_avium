@@ -44,16 +44,12 @@ endif
 # Get non-opensource aspects
 ifeq ($(strip $(MISSING_DIRS)),)
 ifeq ($(WITH_GMS), true)
-# Pixel Clocks
-$(call inherit-product, vendor/pixel/clocks/products/clocks.mk)
-
 # Pixel GMS
 $(call inherit-product, vendor/pixel/gms/products/gms.mk)
-
-# Pixel Sounds
-$(call inherit-product, vendor/pixel/sounds/products/sounds.mk)
 endif # WITH_GMS
 endif # MISSING_DIRS
 
-# Pixel GSans
-$(call inherit-product, vendor/pixel/gsans/products/gsans.mk)
+# Pixel Clocks / Sounds / GSans (loaded automatically when synced)
+$(call inherit-product-if-exists, vendor/pixel/clocks/products/clocks.mk)
+$(call inherit-product-if-exists, vendor/pixel/sounds/products/sounds.mk)
+$(call inherit-product-if-exists, vendor/pixel/gsans/products/gsans.mk)

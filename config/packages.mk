@@ -35,19 +35,38 @@ PRODUCT_PACKAGES += \
     AviumSystemUITools \
     AviumUseful \
     MoonWidget \
-    CatShareForAvium \
     Via \
     AviumSetup \
     AviumLockscreenEdit \
     AviumSystemUIEX \
+    AviumPermission \
     BtHelper \
     Note \
-    DepthWallpaperHelper \
-    AviumFreeWindow \
     AviumLyricBarCore \
-    ColumbusService \
-    Starmoment \
-    ScreenshotEdit
+    ColumbusService
+
+ifneq ($(wildcard packages/apps/CatShare),)
+PRODUCT_PACKAGES += CatShareForAvium
+endif
+
+ifneq ($(wildcard packages/apps/DepthWallpaperHelper),)
+PRODUCT_PACKAGES += DepthWallpaperHelper
+endif
+
+ifneq ($(wildcard packages/apps/Starmoment),)
+PRODUCT_PACKAGES += Starmoment
+endif
+
+ifneq ($(wildcard packages/apps/ScreenshotEdit),)
+PRODUCT_PACKAGES += ScreenshotEdit
+endif
+
+# Avium Pop-Up View APEX
+PRODUCT_PACKAGES += \
+    com.avium.popupview
+
+PRODUCT_APEX_SYSTEM_SERVER_JARS += \
+    com.avium.popupview:service-avium-popupview
 
 # Updater
 ifeq ($(AVIUM_IS_OFFICIAL),true)
@@ -82,7 +101,6 @@ PRODUCT_SYSTEM_EXT_PROPERTIES += \
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.biometrics.face.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/android.hardware.biometrics.face.xml
 endif
-
 
 
 # Avium LOS HAL Shim APEX

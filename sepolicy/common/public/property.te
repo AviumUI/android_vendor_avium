@@ -1,0 +1,2 @@
+# Custom version properties (standalone without device/lineage/sepolicy)
+system_public_prop(custom_version_prop)

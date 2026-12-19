@@ -2,6 +2,6 @@ allow {
  permissioncontroller_app
  rkpdapp
  system_app
- platform_app
+ platform_app_all
  shell
  } zygote:unix_stream_socket getopt;

@@ -2,6 +2,7 @@ type adbroot_service, service_manager_type;
 type gms_manager_service, system_api_service, system_server_service, service_manager_type;
 type sensor_block_service, app_api_service, ephemeral_app_api_service, system_api_service, system_server_service, service_manager_type;
 type avium_clipboard_access_service, system_api_service, system_server_service, service_manager_type;
+type avium_applist_access_service, system_api_service, system_server_service, service_manager_type;
 
 # Avium LOS HAL Shim Services (com.avium.loshalshim APEX - hidden from user apps)
 type loshalshim_hardware_service, system_server_service, service_manager_type;

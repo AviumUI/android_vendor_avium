@@ -5,6 +5,8 @@ add_service(system_server, gms_manager_service);
 add_service(system_server, sensor_block_service);
 # Clipboard Access Manager
 add_service(system_server, avium_clipboard_access_service);
+# App List Access Manager
+add_service(system_server, avium_applist_access_service);
 
 # Avium LOS HAL Shim Services (com.avium.loshalshim APEX)
 add_service(system_server, loshalshim_hardware_service);

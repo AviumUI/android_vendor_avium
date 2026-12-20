@@ -1,6 +1,9 @@
 cc_library_shared {
     name: "libavium_utils",
-    srcs: ["avium_utils.cpp"],
+    srcs: [
+        "avium_utils.cpp",
+        "vbmeta_utils.cpp",
+    ],
     export_include_dirs: ["."],
     recovery_available: true,
     shared_libs: [

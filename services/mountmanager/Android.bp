@@ -10,6 +10,7 @@ android_app {
     name: "AviumMountService",
     manifest: "service/AndroidManifest.xml",
     srcs: ["service/src/**/*.java"],
+    resource_dirs: ["service/res"],
     static_libs: ["avium_mountmanager_api", "avium_mountns_aidl-java", "avium_blockd_aidl-java"],
     platform_apis: true,
     certificate: "platform",

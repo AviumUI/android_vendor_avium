@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Upward mount arrow -->
+    <path
+        android:pathData="M44,42.5 L54,33 L64,42.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,34.5 L54,49"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.2"
+        android:strokeLineCap="round" />
+    <!-- Upper mounted storage disc -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M36.5,53.5 H71.5 C73.43,53.5 75,55.07 75,57 V60 C75,61.93 73.43,63.5 71.5,63.5 H36.5 C34.57,63.5 33,61.93 33,60 V57 C33,55.07 34.57,53.5 36.5,53.5 Z M68.5,56.7 A1.8,1.8 0 1,0 68.5,60.3 A1.8,1.8 0 1,0 68.5,56.7 Z" />
+    <!-- Lower base storage layer disc -->
+    <path
+        android:fillColor="#80CBC4"
+        android:fillType="evenOdd"
+        android:pathData="M36.5,66.5 H71.5 C73.43,66.5 75,68.07 75,70 V73 C75,74.93 73.43,76.5 71.5,76.5 H36.5 C34.57,76.5 33,74.93 33,73 V70 C33,68.07 34.57,66.5 36.5,66.5 Z M68.5,69.7 A1.8,1.8 0 1,0 68.5,73.3 A1.8,1.8 0 1,0 68.5,69.7 Z" />
+</vector>

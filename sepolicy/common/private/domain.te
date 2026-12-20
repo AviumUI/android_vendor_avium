@@ -1,0 +1,3 @@
+# Allow all domains to read Avium/Lineage read-only version and feature properties
+# (custom_version_prop is system_public_prop, matching build_prop/soc_prop).
+get_prop(domain, custom_version_prop)

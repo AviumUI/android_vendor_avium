@@ -1,0 +1,3 @@
+# TEE Soft Emu routed attestation properties
+system_internal_prop(keystore_routed_attestation_prop)
+system_internal_prop(keystore_boot_identity_prop)

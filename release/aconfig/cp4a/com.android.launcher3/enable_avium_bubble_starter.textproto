@@ -1,6 +1,6 @@
 flag_value {
   package: "com.android.launcher3"
-  name: "all_apps_floating_search_bar"
+  name: "enable_avium_bubble_starter"
   state: ENABLED
   permission: READ_ONLY
 }

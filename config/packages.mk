@@ -61,6 +61,12 @@ ifneq ($(wildcard packages/apps/ScreenshotEdit),)
 PRODUCT_PACKAGES += ScreenshotEdit
 endif
 
+# AviumUI MD3E Core Apps (Aperture overrides Camera2, Etar overrides Calendar, ExactCalculator overrides Calculator)
+PRODUCT_PACKAGES += \
+    Aperture \
+    ExactCalculator \
+    Etar
+
 # Avium Pop-Up View APEX
 PRODUCT_PACKAGES += \
     com.avium.popupview

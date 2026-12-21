@@ -26,8 +26,8 @@ if [ -n "$ANDROID_BUILD_TOP" ] && [ -f "${ANDROID_BUILD_TOP}/build/soong/rust/co
     export RUST_AOSP_PREBUILTS_VERSION="${RUST_VERSION}"
 fi
 
-# Use ninja as default builder (faster than siso, full AOSP 17 syntax support) for faster local builds
-export SOONG_NINJA="${SOONG_NINJA:-ninja}"
+# Use n2 as default ninja builder for faster local builds
+export SOONG_NINJA="${SOONG_NINJA:-n2}"
 export SOONG_SISO_RACING="${SOONG_SISO_RACING:-false}"
 export SOONG_CIPD_AUTH_CONFIG="${SOONG_CIPD_AUTH_CONFIG:-disable}"
 export SOONG_INCREMENTAL_ANALYSIS="${SOONG_INCREMENTAL_ANALYSIS:-false}"

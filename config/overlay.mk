@@ -24,5 +24,3 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGE_OVERLAYS += \
     vendor/avium/overlay/common
 
-PRODUCT_COPY_FILES += \
-    vendor/avium/overlay/config/config.xml:$(TARGET_COPY_OUT_PRODUCT)/overlay/config/config.xml

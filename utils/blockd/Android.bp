@@ -9,6 +9,10 @@ aidl_interface {
     backend: {
         java: {
             platform_apis: true,
+            apex_available: [
+                "//apex_available:platform",
+                "com.avium.mountmanager",
+            ],
         },
         cpp: {
             enabled: true,
@@ -22,10 +26,16 @@ aidl_interface {
 cc_binary {
     name: "avium_blockd",
     system_ext_specific: true,
+    defaults: [
+        "keymint_use_latest_hal_aidl_ndk_static",
+        "keystore2_use_latest_aidl_ndk_static",
+    ],
     srcs: [
         "main.cpp",
         "BlockService.cpp",
+        "utils/AvbParser.cpp",
         "utils/BlockUtils.cpp",
+        "utils/DsuCrypto.cpp",
     ],
     init_rc: ["avium_blockd.rc"],
     cpp_std: "c++17",
@@ -36,14 +46,21 @@ cc_binary {
     ],
     header_libs: ["libcutils_headers"],
     // libdm is cc_library_static in this tree; there is no libdm.so variant.
+    // Link AIDL interfaces statically so system_ext avium_blockd has no
+    // cross-partition runtime dependency on system shared libraries.
     static_libs: [
+        "android.hardware.security.secureclock-V1-ndk",
+        "gsi_aidl_interface-cpp",
         "libdm",
         "libext2_uuid",
+        "libvold_binder",
     ],
     shared_libs: [
         "libbase",
         "libavium_utils",
         "libbinder",
+        "libbinder_ndk",
+        "libcrypto",
         "libutils",
         "liblog",
         "libjsoncpp",
@@ -53,7 +70,23 @@ cc_binary {
     required: [
         "mke2fs",
         "e2fsck",
+        "resize2fs",
+        "tune2fs",
+        "blkid",
         "make_f2fs",
         "fsck.f2fs",
+        "mkfs.exfat",
+        "fsck.exfat",
+        "dump.exfat",
+        "tune.exfat",
+        "exfatlabel",
+        "mkfs.ntfs",
+        "fsck.ntfs",
+        "mount.ntfs",
+        "fsck.erofs",
+        "dump.erofs",
+        "fsck_msdos",
+        "newfs_msdos",
+        "sgdisk",
     ],
 }

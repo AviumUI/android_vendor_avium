@@ -7,8 +7,8 @@ type avium_blockd_exec, exec_type, file_type, system_file_type;
 type avium_blockd_service, service_manager_type;
 type avium_blockd_data_file, file_type, data_file_type, core_data_file_type;
 type avium_blockd_mount_file, file_type;
-# Mounted content has a fixed read-only label, including for RW raw devices.
-# No execution permission is granted to replacement files.
+# Read-only staged mounts use this fixed contextmount label (no write or exec);
+# read-write staged mounts omit context= and use native labeledfs.
 type avium_blockd_content_file, fs_type, contextmount_type, mlstrustedobject;
 init_daemon_domain(avium_blockd)
 binder_use(avium_blockd)
@@ -19,6 +19,15 @@ allow avium_blockd system_server:fd use;
 allow avium_blockd avium_mountns_service:service_manager find;
 binder_call(avium_blockd, avium_mountns)
 allow avium_mountns avium_blockd:fd use;
+
+# DSU management via gsid Binder and read-only public metadata.
+allow avium_blockd gsi_service:service_manager find;
+binder_call(avium_blockd, gsid)
+get_prop(avium_blockd, gsid_prop)
+allow avium_blockd metadata_file:dir search;
+allow avium_blockd gsi_metadata_file:dir search;
+allow avium_blockd gsi_public_metadata_file:dir r_dir_perms;
+allow avium_blockd gsi_public_metadata_file:file r_file_perms;
 
 allow avium_blockd self:global_capability_class_set { sys_admin sys_ptrace dac_read_search };
 allow avium_blockd self:process { fork sigkill };
@@ -36,6 +45,7 @@ allow avium_blockd avium_blockd_data_file:dir create_dir_perms;
 allow avium_blockd avium_blockd_data_file:file create_file_perms;
 allow avium_blockd avium_blockd_mount_file:dir { create_dir_perms mounton };
 allow avium_blockd { block_device device }:dir r_dir_perms;
+allow avium_blockd block_device:lnk_file r_file_perms;
 allow avium_blockd dev_type:blk_file getattr;
 allow avium_blockd loop_control_device:chr_file rw_file_perms;
 allow avium_blockd loop_device:blk_file rw_file_perms;
@@ -52,17 +62,51 @@ allowxperm avium_blockd dm_device:chr_file ioctl {
 allowxperm avium_blockd dm_device:blk_file ioctl {
     BLKGETSIZE BLKGETSIZE64 BLKROGET BLKSECDISCARD BLKDISCARD BLKDISCARDZEROES BLKPBSZGET BLKSSZGET
 };
-allow avium_blockd sysfs_type:dir r_dir_perms;
-allow avium_blockd { sysfs_loop sysfs_dm sysfs_fs_ext4_features }:file r_file_perms;
+allow avium_blockd {
+    sysfs
+    sysfs_loop
+    sysfs_dm
+    sysfs_dm_verity
+    sysfs_devices_block
+    sysfs_zram
+    sysfs_ublk
+    sysfs_fs_ext4_features
+    sysfs_fs_f2fs
+}:dir r_dir_perms;
+allow avium_blockd {
+    sysfs
+    sysfs_loop
+    sysfs_dm
+    sysfs_dm_verity
+    sysfs_devices_block
+    sysfs_zram
+    sysfs_ublk
+    sysfs_fs_ext4_features
+    sysfs_fs_f2fs
+}:lnk_file r_file_perms;
+allow avium_blockd {
+    sysfs_loop
+    sysfs_dm
+    sysfs_dm_verity
+    sysfs_devices_block
+    sysfs_zram
+    sysfs_ublk
+    sysfs_fs_ext4_features
+    sysfs_fs_f2fs
+}:file r_file_perms;
 allow avium_blockd { rootfs tmpfs }:filesystem remount;
 allow avium_blockd labeledfs:filesystem { mount unmount remount relabelfrom };
+allow avium_blockd fuse_device:chr_file rw_file_perms;
+allow avium_blockd { fuse fuseblk vfat exfat }:filesystem { mount remount unmount getattr relabelfrom };
+allow avium_blockd { fuse fuseblk vfat exfat }:dir r_dir_perms;
+allow avium_blockd { fuse fuseblk vfat exfat }:{ file lnk_file } r_file_perms;
 allow avium_blockd avium_blockd_content_file:filesystem { mount unmount remount relabelto };
 allow avium_blockd avium_blockd_content_file:dir r_dir_perms;
 allow avium_blockd avium_blockd_content_file:file r_file_perms;
 allow avium_blockd avium_blockd_content_file:lnk_file r_file_perms;
-# Execute fixed utility paths without a shell or a transition into fsck/e2fs.
-allow avium_blockd { e2fs_exec fsck_exec }:file rx_file_perms;
-allow avium_blockd system_file:file r_file_perms;
+# Execute fixed utility paths without a shell or a transition into fsck/e2fs/blkid/sgdisk.
+allow avium_blockd { e2fs_exec fsck_exec blkid_exec sgdisk_exec }:file rx_file_perms;
+allow avium_blockd system_file:file rx_file_perms;
 
 allow domain avium_blockd_content_file:dir r_dir_perms;
 allow domain avium_blockd_content_file:file r_file_perms;
@@ -70,9 +114,56 @@ allow domain avium_blockd_content_file:lnk_file r_file_perms;
 allow avium_mountns avium_blockd_content_file:dir mounton;
 allow avium_mountns avium_blockd_content_file:file mounton;
 allow avium_mountns avium_blockd_content_file:filesystem { remount unmount getattr };
+
+# DSU userdata metadata/FBE decryption and vold external StubVolume exposure.
+allow avium_blockd vold_service:service_manager find;
+binder_call(avium_blockd, vold)
+get_prop(avium_blockd, vold_config_prop)
+
+allow avium_blockd keystore_service:service_manager find;
+binder_call(avium_blockd, keystore)
+allow avium_blockd vold_key:keystore2_key { use manage_blob convert_storage_key_to_ephemeral get_info };
+allow avium_blockd locksettings_key:keystore2_key { use get_info };
+
+allow avium_blockd {
+    vold_metadata_file
+    vold_data_file
+    unencrypted_data_file
+    system_data_root_file
+    system_data_file
+    system_userdir_file
+    media_userdir_file
+    media_rw_data_file
+}:dir r_dir_perms;
+allow avium_blockd {
+    vold_metadata_file
+    vold_data_file
+    unencrypted_data_file
+    system_data_file
+}:file r_file_perms;
+allow avium_blockd { media_rw_data_file system_data_file }:dir { mounton getattr };
+allowxperm avium_blockd {
+    system_data_root_file
+    media_rw_data_file
+    avium_blockd_mount_file
+}:dir ioctl {
+    FS_IOC_GET_ENCRYPTION_POLICY
+    FS_IOC_GET_ENCRYPTION_POLICY_EX
+    FS_IOC_ADD_ENCRYPTION_KEY
+    FS_IOC_REMOVE_ENCRYPTION_KEY
+    FS_IOC_GET_ENCRYPTION_KEY_STATUS
+};
+
+allow avium_blockd {
+    mnt_media_rw_file
+    mnt_user_file
+    mnt_pass_through_file
+    storage_file
+}:dir { create_dir_perms mounton };
+
 userdebug_or_eng(`
     allow shell avium_blockd_service:service_manager find;
     binder_call(shell, avium_blockd)
     allow avium_blockd shell:fd use;
-    allow avium_blockd shell_data_file:file r_file_perms;
+    allow avium_blockd shell_data_file:file { read getattr map };
 ')

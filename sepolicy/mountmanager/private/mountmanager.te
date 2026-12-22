@@ -17,8 +17,8 @@ allow avium_mountmanager avium_mountmanager_asset_file:dir create_dir_perms;
 allow avium_mountmanager avium_mountmanager_asset_file:file create_file_perms;
 allow { avium_mountns avium_blockd } avium_mountmanager_asset_file:dir r_dir_perms;
 allow { avium_mountns avium_blockd } avium_mountmanager_asset_file:file r_file_perms;
-allow { coredomain appdomain } avium_mountmanager_asset_file:dir r_dir_perms;
-allow { coredomain appdomain } avium_mountmanager_asset_file:file r_file_perms;
+allow { coredomain appdomain -traced -traced_probes -perfetto -mediaextractor } avium_mountmanager_asset_file:dir r_dir_perms;
+allow { coredomain appdomain -traced -traced_probes -perfetto -mediaextractor } avium_mountmanager_asset_file:file r_file_perms;
 # Package/activity queries and SAF content providers use normal app Binder rules.
 allow avium_mountmanager system_userdir_file:dir search;
 allow avium_mountmanager system_data_file:dir search;

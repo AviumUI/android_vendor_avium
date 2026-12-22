@@ -29,12 +29,14 @@ final class RuleStore {
             r.packageName = o.getString("package");
             r.userId = o.getInt("user");
             r.mode = o.getString("mode");
-            r.assetId = o.getString("asset");
+            r.assetId = o.optString("asset", "");
             r.target = o.getString("target");
-            r.relativePath = o.optString("relative");
+            r.relativePath = o.optString("relative", "");
             r.filesystem = o.optString("filesystem", "ext4");
-            r.enabled = o.getBoolean("enabled");
-            r.status = "等待扫描";
+            r.extra = o.optString("extra", "");
+            r.enabled = o.optBoolean("enabled", true);
+            r.status = r.enabled ? "等待扫描" : "已停用";
+            r.appliedPidCount = 0;
             result.add(r);
         }
         return result;
@@ -45,14 +47,15 @@ final class RuleStore {
         for (MountRule r : rules)
             array.put(
                     new JSONObject()
-                            .put("id", r.id)
-                            .put("package", r.packageName)
+                            .put("id", r.id == null ? "" : r.id)
+                            .put("package", r.packageName == null ? "" : r.packageName)
                             .put("user", r.userId)
-                            .put("mode", r.mode)
-                            .put("asset", r.assetId)
-                            .put("target", r.target)
-                            .put("relative", r.relativePath)
-                            .put("filesystem", r.filesystem)
+                            .put("mode", r.mode == null ? "" : r.mode)
+                            .put("asset", r.assetId == null ? "" : r.assetId)
+                            .put("target", r.target == null ? "" : r.target)
+                            .put("relative", r.relativePath == null ? "" : r.relativePath)
+                            .put("filesystem", r.filesystem == null ? "" : r.filesystem)
+                            .put("extra", r.extra == null ? "" : r.extra)
                             .put("enabled", r.enabled));
         FileOutputStream stream = file.startWrite();
         try {

@@ -5,7 +5,6 @@ endif
 
 # Telephony packages
 PRODUCT_PACKAGES += \
-    messaging \
     Stk
 
 ifneq ($(WITH_GMS), true)

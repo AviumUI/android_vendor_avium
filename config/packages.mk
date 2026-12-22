@@ -61,6 +61,17 @@ ifneq ($(wildcard packages/apps/ScreenshotEdit),)
 PRODUCT_PACKAGES += ScreenshotEdit
 endif
 
+# AviumUI MD3E Core Apps (native Compose MD3E apps overriding legacy AOSP apps)
+PRODUCT_PACKAGES += \
+    AviumCamera \
+    AviumCalculator \
+    AviumCalendar \
+    AviumDialer \
+    AviumMessaging \
+    AviumContacts \
+    AviumGallery \
+    AviumClock
+
 # Avium Pop-Up View APEX
 PRODUCT_PACKAGES += \
     com.avium.popupview

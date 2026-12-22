@@ -5,16 +5,22 @@
 #include <android-base/parseint.h>
 #include <android-base/unique_fd.h>
 #include <binder/IPCThreadState.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <private/android_filesystem_config.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <climits>
+#include <cstdlib>
+#include <cstring>
 #include <sstream>
 
 #include "utils/mountns_utils.h"
@@ -104,6 +110,113 @@ Status MountNamespaceService::unmount(int32_t pid, int64_t start, const std::str
     std::string result;
     return Run({"unmount", Token(pid, start), target}, &result);
 }
+Status MountNamespaceService::hidePaths(int32_t pid, int64_t startTimeTicks,
+                                        const std::string& targetDir,
+                                        const std::vector<std::string>& hiddenRelativePaths) {
+    auto status = CheckCaller();
+    if (!status.isOk()) return status;
+    if (hiddenRelativePaths.empty() || hiddenRelativePaths.size() > 256) {
+        return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT,
+                                         "hiddenRelativePaths must contain 1..256 entries");
+    }
+    std::vector<std::string> args{"hide-paths", Token(pid, startTimeTicks), targetDir};
+    size_t total_bytes = targetDir.size();
+    for (const auto& raw : hiddenRelativePaths) {
+        std::string normalized;
+        if (!ValidateRelativeHidePath(raw, &normalized)) {
+            return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT,
+                                             "invalid hidden relative path");
+        }
+        total_bytes += normalized.size() + 8;
+        if (total_bytes > 64 * 1024) {
+            return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT,
+                                             "hiddenRelativePaths total size too large");
+        }
+        args.push_back("--hide");
+        args.push_back(std::move(normalized));
+    }
+    std::string result;
+    return Run(args, &result);
+}
+Status MountNamespaceService::maskDirectory(int32_t pid, int64_t startTimeTicks,
+                                            const std::string& targetDir) {
+    std::string result;
+    return Run({"mask-dir", Token(pid, startTimeTicks), targetDir}, &result);
+}
+Status MountNamespaceService::listDirectory(const std::string& path,
+                                            std::vector<std::string>* result) {
+    auto status = CheckCaller();
+    if (!status.isOk()) return status;
+    result->clear();
+    if (path.empty() || path.size() > 4096 || path[0] != '/' || HasUnsafePathComponents(path)) {
+        return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT,
+                                         "path must be an absolute path without '..'");
+    }
+    char resolved[PATH_MAX];
+    if (!realpath(path.c_str(), resolved)) {
+        return Status::fromServiceSpecificError(errno, strerror(errno));
+    }
+    std::string canonical(resolved);
+    if (!IsAllowedListPath(canonical)) {
+        return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT, "directory is not allowed");
+    }
+    unique_fd dir_fd(open(canonical.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+    if (!dir_fd.ok()) {
+        return Status::fromServiceSpecificError(errno, strerror(errno));
+    }
+    DIR* dir = fdopendir(dir_fd.get());
+    if (!dir) {
+        return Status::fromServiceSpecificError(errno, strerror(errno));
+    }
+    (void)dir_fd.release();
+    std::vector<std::string> dirs;
+    std::vector<std::string> files;
+    constexpr size_t kMaxScanEntries = 20000;
+    constexpr size_t kMaxReturnEntries = 512;
+    size_t scanned = 0;
+    errno = 0;
+    while (dirent* entry = readdir(dir)) {
+        std::string name(entry->d_name);
+        if (name == "." || name == "..") {
+            errno = 0;
+            continue;
+        }
+        if (++scanned > kMaxScanEntries) break;
+        bool is_dir = false;
+        if (entry->d_type == DT_DIR) {
+            is_dir = true;
+        } else if (entry->d_type == DT_UNKNOWN) {
+            struct stat st{};
+            if (fstatat(dirfd(dir), name.c_str(), &st, AT_SYMLINK_NOFOLLOW) == 0 &&
+                S_ISDIR(st.st_mode)) {
+                is_dir = true;
+            }
+        }
+        if (is_dir) {
+            dirs.push_back(std::move(name));
+        } else {
+            files.push_back(std::move(name));
+        }
+        errno = 0;
+    }
+    int saved = errno;
+    closedir(dir);
+    if (saved != 0) {
+        return Status::fromServiceSpecificError(saved, strerror(saved));
+    }
+    std::sort(dirs.begin(), dirs.end());
+    std::sort(files.begin(), files.end());
+    result->reserve(std::min(dirs.size() + files.size(), kMaxReturnEntries));
+    for (const auto& d : dirs) {
+        if (result->size() >= kMaxReturnEntries) break;
+        result->push_back(d + "/");
+    }
+    for (auto& f : files) {
+        if (result->size() >= kMaxReturnEntries) break;
+        result->push_back(std::move(f));
+    }
+    return Status::ok();
+}
 Status MountNamespaceService::Run(const std::vector<std::string>& args, std::string* result,
                                   int sourceFd) {
     auto status = CheckCaller();
@@ -154,7 +267,7 @@ Status MountNamespaceService::Run(const std::vector<std::string>& args, std::str
             break;
         }
         pollfd poll_fd{reader.get(), POLLIN, 0};
-        int ready = poll(&poll_fd, 1, remaining);
+        int ready = poll(&poll_fd, 1, static_cast<int>(remaining));
         if (ready < 0 && errno == EINTR) continue;
         if (ready <= 0) {
             failed = true;
@@ -168,7 +281,7 @@ Status MountNamespaceService::Run(const std::vector<std::string>& args, std::str
             break;
         }
         if (!n) break;
-        result->append(buffer, n);
+        result->append(buffer, static_cast<size_t>(n));
         // Leave room for other transactions in Binder's shared buffer.
         if (result->size() > 256 * 1024) {
             failed = true;

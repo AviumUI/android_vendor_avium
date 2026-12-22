@@ -4,6 +4,8 @@
 #include <org/avium/mountns/BnMountNamespaceService.h>
 
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace avium::mountns {
 class MountNamespaceService final : public org::avium::mountns::BnMountNamespaceService {
@@ -27,6 +29,13 @@ class MountNamespaceService final : public org::avium::mountns::BnMountNamespace
     android::binder::Status unmountMagic(int32_t pid, int64_t start,
                                          const std::string& target) override;
     android::binder::Status unmount(int32_t pid, int64_t start, const std::string& target) override;
+    android::binder::Status hidePaths(
+        int32_t pid, int64_t startTimeTicks, const std::string& targetDir,
+        const std::vector<std::string>& hiddenRelativePaths) override;
+    android::binder::Status maskDirectory(int32_t pid, int64_t startTimeTicks,
+                                          const std::string& targetDir) override;
+    android::binder::Status listDirectory(const std::string& path,
+                                          std::vector<std::string>* result) override;
 
   private:
     android::binder::Status Run(const std::vector<std::string>& args, std::string* result,

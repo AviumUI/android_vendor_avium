@@ -23,7 +23,8 @@ allow avium_mountns domain:{ file lnk_file } r_file_perms;
 allow avium_mountns proc:filesystem getattr;
 allow avium_mountns proc:file r_file_perms;
 allow avium_mountns rootfs:dir { r_dir_perms mounton };
-allow avium_mountns system_data_file:dir search;
+allow avium_mountns system_data_root_file:dir { getattr search };
+allow avium_mountns system_data_file:dir { getattr search };
 allow avium_mountns packages_list_file:file r_file_perms;
 allow avium_mountns { system_file_type vendor_file_type }:dir { r_dir_perms mounton };
 allow avium_mountns { system_file_type vendor_file_type }:file { getattr mounton };
@@ -32,8 +33,24 @@ allow avium_mountns avium_mountns_source_file:dir r_dir_perms;
 allow avium_mountns avium_mountns_source_file:file r_file_perms;
 allow avium_mountns tmpfs:dir { getattr search mounton };
 allow avium_mountns tmpfs:filesystem { mount remount unmount getattr };
+# Extended allowed targets: /data/adb, /data/local/tmp (respecting shell.te neverallows),
+# /apex (respecting apexd.te neverallows on apex_mnt_dir mounton), and /storage/emulated/<uid>/<subdir>.
+allow avium_mountns adb_data_file:dir { r_dir_perms mounton };
+allow avium_mountns adb_data_file:file { getattr mounton };
+allow avium_mountns adb_data_file:lnk_file r_file_perms;
+allow avium_mountns shell_data_file:dir { getattr mounton };
+allow avium_mountns shell_data_file:file { getattr mounton };
+allow avium_mountns shell_data_file:lnk_file getattr;
+allow avium_mountns apex_mnt_dir:dir r_dir_perms;
+allow avium_mountns apex_mnt_dir:lnk_file r_file_perms;
+allow avium_mountns apex_info_file:file getattr;
+allow avium_mountns { storage_file mnt_user_file }:dir { r_dir_perms mounton };
+allow avium_mountns { storage_file mnt_user_file }:lnk_file r_file_perms;
+allow avium_mountns { fuse sdcardfs }:dir { r_dir_perms mounton };
+allow avium_mountns { fuse sdcardfs }:file { getattr mounton };
+allow avium_mountns { fuse sdcardfs }:lnk_file r_file_perms;
 # Bind-remount and propagation changes operate on the backing filesystem.
-allow avium_mountns { rootfs labeledfs }:filesystem { remount unmount getattr };
+allow avium_mountns { rootfs labeledfs fuse sdcardfs }:filesystem { remount unmount getattr };
 
 # Binder entrypoints also enforce the root/system UID in C++.
 userdebug_or_eng(`
@@ -42,8 +59,8 @@ userdebug_or_eng(`
 ')
 # Read-only replacement data remains visible after the bind mount. Executable
 # replacements must come from an already executable, appropriately labeled source.
-allow { coredomain appdomain } avium_mountns_source_file:dir r_dir_perms;
-allow { coredomain appdomain } avium_mountns_source_file:file r_file_perms;
+allow { coredomain appdomain -traced -traced_probes -perfetto -mediaextractor } avium_mountns_source_file:dir r_dir_perms;
+allow { coredomain appdomain -traced -traced_probes -perfetto -mediaextractor } avium_mountns_source_file:file r_file_perms;
 
 # Magic mount builds a temporary merged tree, then remounts it read-only.
 type avium_mountns_magic_file, fs_type, contextmount_type, mlstrustedobject;
@@ -52,6 +69,6 @@ allow avium_mountns avium_mountns_magic_file:filesystem { mount unmount remount 
 allow avium_mountns avium_mountns_magic_file:dir { create_dir_perms mounton };
 allow avium_mountns avium_mountns_magic_file:file { create_file_perms mounton };
 allow avium_mountns avium_mountns_magic_file:lnk_file create_file_perms;
-allow domain avium_mountns_magic_file:dir r_dir_perms;
-allow domain avium_mountns_magic_file:file r_file_perms;
-allow domain avium_mountns_magic_file:lnk_file r_file_perms;
+allow { domain -traced -traced_probes -perfetto -mediaextractor } avium_mountns_magic_file:dir r_dir_perms;
+allow { domain -traced -traced_probes -perfetto -mediaextractor } avium_mountns_magic_file:file r_file_perms;
+allow { domain -traced -traced_probes -perfetto -mediaextractor } avium_mountns_magic_file:lnk_file r_file_perms;

@@ -7,7 +7,13 @@ aidl_interface {
     srcs: ["aidl/org/avium/mountns/*.aidl"],
     local_include_dir: "aidl",
     backend: {
-        java: { platform_apis: true },
+        java: {
+            platform_apis: true,
+            apex_available: [
+                "//apex_available:platform",
+                "com.avium.mountmanager",
+            ],
+        },
         cpp: { enabled: true },
         ndk: { enabled: false },
     },

@@ -29,4 +29,19 @@ interface IMountNamespaceService {
     /** Detach a whole merged magic tree, after verifying its dedicated label. */
     void unmountMagic(int pid, long startTimeTicks, @utf8InCpp String target);
     void unmount(int pid, long startTimeTicks, @utf8InCpp String target);
+
+    /** Hide specific child paths under targetDir for a process mount namespace.
+     * Uses tmpfs whiteout magic-mount so hidden files/dirs vanish from readdir()
+     * and return ENOENT on stat()/open(). hiddenRelativePaths are relative to
+     * targetDir (e.g. "bin/su" or "priv-app/Foo"), no leading slash, no "..". */
+    void hidePaths(int pid, long startTimeTicks, @utf8InCpp String targetDir,
+                   in @utf8InCpp String[] hiddenRelativePaths);
+
+    /** Mask an existing directory with an empty read-only tmpfs labeled with
+     * avium_mountns_magic_file so unmountMagic detaches it cleanly. */
+    void maskDirectory(int pid, long startTimeTicks, @utf8InCpp String targetDir);
+
+    /** List direct child entries of an allowed directory (dirs end with "/", sorted
+     * dirs first then files, max 512 entries). */
+    @utf8InCpp String[] listDirectory(@utf8InCpp String path);
 }

@@ -48,7 +48,8 @@ PRODUCT_PACKAGES += \
     AviumLyricBarCore \
     ColumbusService \
     Starmoment \
-    ScreenshotEdit
+    ScreenshotEdit \
+    AviumFiles
 
 # Avium Pop-Up View APEX
 $(call inherit-product-if-exists, packages/modules/AviumPopUpView/popupview.mk)
@@ -92,18 +93,35 @@ ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
 AVIUM_BLOCKD_ENABLED := true
 endif
 
-# Mount namespace service requires the platform policy patch documented in
-# utils/mountns/README.md before building enforcing images.
 ifneq ($(filter true,$(AVIUM_MOUNTNS_ENABLED) $(AVIUM_BLOCKD_ENABLED)),)
 PRODUCT_PACKAGES += avium_mountns avium_mountnsctl
 endif
 
 ifeq ($(AVIUM_BLOCKD_ENABLED),true)
-PRODUCT_PACKAGES += avium_blockd
+PRODUCT_PACKAGES += \
+    avium_blockd \
+    mke2fs \
+    e2fsck \
+    resize2fs \
+    tune2fs \
+    blkid \
+    make_f2fs \
+    fsck.f2fs \
+    mkfs.exfat \
+    fsck.exfat \
+    dump.exfat \
+    tune.exfat \
+    exfatlabel \
+    mkfs.ntfs \
+    fsck.ntfs \
+    mount.ntfs \
+    fsck.erofs \
+    dump.erofs \
+    fsck_msdos \
+    newfs_msdos \
+    sgdisk
 endif
 
 ifeq ($(AVIUM_MOUNT_MANAGER_ENABLED),true)
-PRODUCT_PACKAGES += AviumMountService AviumMountManager
-PRODUCT_COPY_FILES += \
-    vendor/avium/services/mountmanager/avium_mountmanager.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/avium_mountmanager.rc
+PRODUCT_PACKAGES += com.avium.mountmanager
 endif

@@ -1,0 +1,61 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+apex_key {
+    name: "com.avium.mountmanager.key",
+    public_key: "com.avium.mountmanager.avbpubkey",
+    private_key: "com.avium.mountmanager.pem",
+}
+
+android_app_certificate {
+    name: "com.avium.mountmanager.certificate",
+    certificate: "com.avium.mountmanager",
+}
+
+apex {
+    name: "com.avium.mountmanager",
+    updatable: false,
+    future_updatable: false,
+    platform_apis: true,
+    system_ext_specific: true,
+    manifest: "apex_manifest.json",
+    androidManifest: "AndroidManifest.xml",
+    file_contexts: "file_contexts",
+    key: "com.avium.mountmanager.key",
+    certificate: ":com.avium.mountmanager.certificate",
+    apps: [
+        "AviumMountService",
+        "AviumMountManager",
+    ],
+    required: [
+        "privapp_whitelist_org.avium.mountmanager",
+        "avium_mountmanager.rc",
+        "avium_mountns",
+        "avium_mountnsctl",
+        "avium_blockd",
+        "mke2fs",
+        "e2fsck",
+        "resize2fs",
+        "tune2fs",
+        "blkid",
+        "make_f2fs",
+        "fsck.f2fs",
+        "mkfs.exfat",
+        "fsck.exfat",
+        "dump.exfat",
+        "tune.exfat",
+        "exfatlabel",
+        "mkfs.ntfs",
+        "fsck.ntfs",
+        "mount.ntfs",
+        "fsck.erofs",
+        "dump.erofs",
+        "fsck_msdos",
+        "newfs_msdos",
+        "sgdisk",
+    ],
+}

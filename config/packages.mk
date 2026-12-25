@@ -49,7 +49,10 @@ PRODUCT_PACKAGES += \
     ColumbusService \
     Starmoment \
     ScreenshotEdit \
-    AviumFiles
+    AviumFiles \
+    AviumSystemUI
+
+PRODUCT_DEXPREOPT_SPEED_APPS += AviumSystemUI
 
 # Avium Pop-Up View APEX
 $(call inherit-product-if-exists, packages/modules/AviumPopUpView/popupview.mk)

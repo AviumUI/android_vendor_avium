@@ -1,6 +1,6 @@
 flag_value {
   package: "com.android.launcher3"
-  name: "enable_contrast_tiles"
-  state: ENABLED
+  name: "use_search_role_for_ose"
+  state: DISABLED
   permission: READ_ONLY
 }

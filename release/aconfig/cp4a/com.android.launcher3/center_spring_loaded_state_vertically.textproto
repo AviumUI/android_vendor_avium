@@ -1,6 +1,0 @@
-flag_value {
-  package: "com.android.launcher3"
-  name: "center_spring_loaded_state_vertically"
-  state: ENABLED
-  permission: READ_ONLY
-}

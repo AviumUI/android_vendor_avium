@@ -1,6 +1,6 @@
 flag_value {
   package: "com.android.launcher3"
-  name: "enable_blur_for_compose_menus"
-  state: ENABLED
+  name: "blur_on_more_surfaces"
+  state: DISABLED
   permission: READ_ONLY
 }

@@ -6,12 +6,12 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,22 +33,29 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -139,6 +148,61 @@ object FormatUtils {
         "block" -> R.drawable.ic_storage
         "dsu" -> R.drawable.ic_layers
         else -> R.drawable.ic_shield_lock
+    }
+}
+
+fun groupedItemShape(index: Int, count: Int, outer: Dp = 20.dp, inner: Dp = 4.dp): Shape {
+    if (count <= 1) return RoundedCornerShape(outer)
+    return when (index) {
+        0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
+        count - 1 -> RoundedCornerShape(topStart = inner, topEnd = inner, bottomStart = outer, bottomEnd = outer)
+        else -> RoundedCornerShape(inner)
+    }
+}
+
+@Composable
+fun SwitchSettingListItem(
+    headline: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    enabled: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.medium,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
+) {
+    Surface(
+        onClick = { if (enabled) onCheckedChange(!checked) },
+        enabled = enabled,
+        shape = shape,
+        color = containerColor,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+            },
+            supportingContent = supporting?.let {
+                {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            trailingContent = {
+                Switch(
+                    checked = checked,
+                    enabled = enabled,
+                    onCheckedChange = onCheckedChange,
+                )
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
     }
 }
 
@@ -223,6 +287,7 @@ fun StatusPill(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SectionHeader(
     title: String,
@@ -238,8 +303,7 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLargeEmphasized,
             color = MaterialTheme.colorScheme.primary,
         )
         if (trailing != null) {
@@ -257,7 +321,7 @@ fun EmptyStateCard(
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -295,7 +359,7 @@ fun EmptyStateCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SegmentedSubTabs(
     labels: List<String>,
@@ -303,25 +367,36 @@ fun SegmentedSubTabs(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = modifier.fillMaxWidth(),
+    ) {
         labels.forEachIndexed { index, label ->
-            SegmentedButton(
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = labels.size),
-                onClick = { onSelected(index) },
-                selected = selectedIndex == index,
-                label = {
-                    Text(
-                        text = label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                },
-            )
+            val shapes = when {
+                labels.size <= 1 -> ToggleButtonDefaults.shapes()
+                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                index == labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            TonalToggleButton(
+                checked = selectedIndex == index,
+                onCheckedChange = { if (it) onSelected(index) },
+                shapes = shapes,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConfirmActionDialog(
     title: String,
@@ -333,27 +408,43 @@ fun ConfirmActionDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(title) },
         text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
             if (isDestructive) {
-                TextButton(onClick = onConfirm) {
-                    Text(confirmText, color = MaterialTheme.colorScheme.error)
+                Button(
+                    onClick = onConfirm,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(confirmText)
                 }
             } else {
-                FilledTonalButton(onClick = onConfirm) {
+                Button(
+                    onClick = onConfirm,
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(confirmText)
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DirectoryBrowserDialog(
     initialPath: String,
@@ -389,6 +480,8 @@ fun DirectoryBrowserDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .fillMaxWidth(0.94f)
@@ -400,10 +493,17 @@ fun DirectoryBrowserDialog(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.dir_browser_title))
-                IconButton(onClick = {
-                    val parent = currentPath.trimEnd('/').substringBeforeLast('/', "")
-                    currentPath = if (parent.isEmpty()) "/" else parent
-                }) {
+                FilledTonalIconButton(
+                    onClick = {
+                        val parent = currentPath.trimEnd('/').substringBeforeLast('/', "")
+                        currentPath = if (parent.isEmpty()) "/" else parent
+                    },
+                    shapes = IconButtonDefaults.shapes(
+                        shape = IconButtonDefaults.smallRoundShape,
+                        pressedShape = IconButtonDefaults.smallPressedShape,
+                    ),
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowUp,
                         contentDescription = stringResource(R.string.action_parent_dir),
@@ -442,7 +542,7 @@ fun DirectoryBrowserDialog(
                                 .fillMaxWidth()
                                 .height(220.dp),
                         ) {
-                            CircularProgressIndicator()
+                            ContainedLoadingIndicator()
                         }
                     }
                     errorMsg != null -> {
@@ -464,9 +564,9 @@ fun DirectoryBrowserDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 320.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            items(entries) { entry ->
+                            itemsIndexed(entries) { index, entry ->
                                 val isDir = entry.endsWith("/")
                                 val cleanName = entry.trimEnd('/')
                                 val fullChild = if (currentPath.endsWith("/")) {
@@ -475,44 +575,43 @@ fun DirectoryBrowserDialog(
                                     "$currentPath/$cleanName"
                                 }
                                 Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            if (isDir) {
-                                                currentPath = fullChild
-                                            } else {
-                                                onPathSelected(fullChild)
-                                            }
-                                        },
+                                    onClick = {
+                                        if (isDir) {
+                                            currentPath = fullChild
+                                        } else {
+                                            onPathSelected(fullChild)
+                                        }
+                                    },
+                                    shape = groupedItemShape(index, entries.size, outer = 20.dp, inner = 4.dp),
+                                    color = MaterialTheme.colorScheme.surfaceBright,
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(
-                                                if (isDir) R.drawable.ic_folder else R.drawable.ic_description,
-                                            ),
-                                            contentDescription = null,
-                                            tint = if (isDir) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Text(
-                                            text = entry,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontFamily = FontFamily.Monospace,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
+                                    ListItem(
+                                        leadingContent = {
+                                            Icon(
+                                                painter = painterResource(
+                                                    if (isDir) R.drawable.ic_folder else R.drawable.ic_description,
+                                                ),
+                                                contentDescription = null,
+                                                tint = if (isDir) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        },
+                                        headlineContent = {
+                                            Text(
+                                                text = entry,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontFamily = FontFamily.Monospace,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    )
                                 }
                             }
                         }
@@ -521,18 +620,25 @@ fun DirectoryBrowserDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(onClick = { onPathSelected(currentPath.trim()) }) {
+            Button(
+                onClick = { onPathSelected(currentPath.trim()) },
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_select_current_dir))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppPickerDialog(
     apps: List<AppEntry>,
@@ -564,6 +670,8 @@ fun AppPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .fillMaxWidth(0.94f)
@@ -578,7 +686,10 @@ fun AppPickerDialog(
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
+                            IconButton(
+                                onClick = { query = "" },
+                                shapes = IconButtonDefaults.shapes(),
+                            ) {
                                 Icon(Icons.Rounded.Clear, contentDescription = null)
                             }
                         }
@@ -602,60 +713,63 @@ fun AppPickerDialog(
                     }
                 }
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 390.dp),
                 ) {
-                    items(filtered, key = { "${it.userId}:${it.packageName}" }) { app ->
+                    itemsIndexed(filtered, key = { _, it -> "${it.userId}:${it.packageName}" }) { index, app ->
                         val pkg = app.packageName.orEmpty()
                         val label = app.label.orEmpty().ifBlank { pkg }
                         val pidCount = app.pids?.size ?: 0
                         Surface(
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelected(app) },
+                            onClick = { onSelected(app) },
+                            shape = groupedItemShape(index, filtered.size, outer = 20.dp, inner = 4.dp),
+                            color = MaterialTheme.colorScheme.surfaceBright,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.padding(12.dp),
-                            ) {
-                                AppIconBadge(packageName = pkg, label = label)
-                                Column(modifier = Modifier.weight(1f)) {
+                            ListItem(
+                                leadingContent = {
+                                    AppIconBadge(packageName = pkg, label = label)
+                                },
+                                headlineContent = {
                                     Text(
                                         text = label,
-                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
+                                },
+                                supportingContent = {
                                     Text(
                                         text = pkg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                }
-                                Column(
-                                    horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    if (pidCount > 0) {
-                                        StatusPill(
-                                            text = stringResource(R.string.label_pids_count, pidCount),
-                                            containerColor = StatusPalette.healthyContainer(),
-                                            contentColor = StatusPalette.healthyContent(),
-                                        )
+                                },
+                                trailingContent = if (pidCount > 0 || app.userId != 0) {
+                                    {
+                                        Column(
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            if (pidCount > 0) {
+                                                StatusPill(
+                                                    text = stringResource(R.string.label_pids_count, pidCount),
+                                                    containerColor = StatusPalette.healthyContainer(),
+                                                    contentColor = StatusPalette.healthyContent(),
+                                                )
+                                            }
+                                            if (app.userId != 0) {
+                                                StatusPill(text = stringResource(R.string.label_user_profile, app.userId))
+                                            }
+                                        }
                                     }
-                                    if (app.userId != 0) {
-                                        StatusPill(text = stringResource(R.string.label_user_profile, app.userId))
-                                    }
-                                }
-                            }
+                                } else {
+                                    null
+                                },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            )
                         }
                     }
                 }
@@ -663,14 +777,17 @@ fun AppPickerDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_close))
             }
         },
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MountInfoDialog(
     packageName: String,
@@ -712,6 +829,8 @@ fun MountInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .fillMaxWidth(0.95f)
@@ -737,7 +856,14 @@ fun MountInfoDialog(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = { reloadNonce++ }) {
+                FilledTonalIconButton(
+                    onClick = { reloadNonce++ },
+                    shapes = IconButtonDefaults.shapes(
+                        shape = IconButtonDefaults.smallRoundShape,
+                        pressedShape = IconButtonDefaults.smallPressedShape,
+                    ),
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.action_refresh))
                 }
             }
@@ -771,7 +897,7 @@ fun MountInfoDialog(
                                 .fillMaxWidth()
                                 .height(220.dp),
                         ) {
-                            CircularProgressIndicator()
+                            ContainedLoadingIndicator()
                         }
                     }
                     errorText != null -> {
@@ -795,15 +921,15 @@ fun MountInfoDialog(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 310.dp),
                         ) {
-                            items(lines) { line ->
+                            itemsIndexed(lines) { index, line ->
                                 Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    shape = groupedItemShape(index, lines.size, outer = 20.dp, inner = 4.dp),
+                                    color = MaterialTheme.colorScheme.surfaceBright,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(
@@ -822,7 +948,10 @@ fun MountInfoDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedButton(onClick = onForceStop) {
+                    OutlinedButton(
+                        onClick = onForceStop,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_stop_circle),
                             contentDescription = null,
@@ -831,7 +960,10 @@ fun MountInfoDialog(
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.action_force_stop))
                     }
-                    FilledTonalButton(onClick = onAddHideRule) {
+                    FilledTonalButton(
+                        onClick = onAddHideRule,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_visibility_off),
                             contentDescription = null,
@@ -845,7 +977,10 @@ fun MountInfoDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_close))
             }
         },

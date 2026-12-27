@@ -11,10 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,33 +20,41 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.avium.mountmanager.ui.components.RuleEditorSheet
@@ -114,7 +120,7 @@ class MountManagerActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MountManagerApp(
     viewModel: MountManagerViewModel,
@@ -126,6 +132,7 @@ private fun MountManagerApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     var editorDraft by remember { mutableStateOf<RuleDraft?>(null) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { msg ->
@@ -154,18 +161,33 @@ private fun MountManagerApp(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = stringResource(titleRes),
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
-                    IconButton(
+                    FilledTonalIconButton(
                         onClick = { viewModel.refreshAll() },
+                        shapes = IconButtonDefaults.shapes(
+                            shape = IconButtonDefaults.smallRoundShape,
+                            pressedShape = IconButtonDefaults.smallPressedShape,
+                        ),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         enabled = uiState.connectionState == ConnectionState.CONNECTED && !uiState.isRefreshing,
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(40.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
@@ -173,6 +195,11 @@ private fun MountManagerApp(
                         )
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                scrollBehavior = scrollBehavior,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -186,7 +213,7 @@ private fun MountManagerApp(
             }
         },
         bottomBar = {
-            NavigationBar {
+            ShortNavigationBar {
                 val destinations = listOf(
                     Triple(NavTab.RULES, R.string.nav_rules, R.drawable.ic_shield_lock),
                     Triple(NavTab.BLOCK_DM, R.string.nav_blocks, R.drawable.ic_storage),
@@ -194,7 +221,7 @@ private fun MountManagerApp(
                     Triple(NavTab.APPS_LOGS, R.string.nav_apps, R.drawable.ic_apps),
                 )
                 destinations.forEach { (tab, labelRes, iconRes) ->
-                    NavigationBarItem(
+                    ShortNavigationBarItem(
                         selected = uiState.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
                         icon = {
@@ -204,7 +231,13 @@ private fun MountManagerApp(
                                 modifier = Modifier.size(22.dp),
                             )
                         },
-                        label = { Text(stringResource(labelRes), maxLines = 1) },
+                        label = {
+                            Text(
+                                text = stringResource(labelRes),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                 }
             }
@@ -216,49 +249,62 @@ private fun MountManagerApp(
                 .padding(innerPadding),
         ) {
             if (uiState.isRefreshing || uiState.isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearWavyProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
 
             if (uiState.connectionState != ConnectionState.CONNECTED) {
+                val containerColor = if (uiState.connectionState == ConnectionState.CONNECTING) {
+                    StatusPalette.warningContainer()
+                } else {
+                    StatusPalette.dangerContainer()
+                }
+                val contentColor = if (uiState.connectionState == ConnectionState.CONNECTING) {
+                    StatusPalette.warningContent()
+                } else {
+                    StatusPalette.dangerContent()
+                }
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = if (uiState.connectionState == ConnectionState.CONNECTING) {
-                        StatusPalette.warningContainer()
-                    } else {
-                        StatusPalette.dangerContainer()
-                    },
-                    contentColor = if (uiState.connectionState == ConnectionState.CONNECTING) {
-                        StatusPalette.warningContent()
-                    } else {
-                        StatusPalette.dangerContent()
-                    },
+                    shape = MaterialTheme.shapes.large,
+                    color = containerColor,
+                    contentColor = contentColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (uiState.connectionState == ConnectionState.CONNECTING) {
-                                    R.string.service_connecting
-                                } else {
-                                    R.string.service_disconnected
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (uiState.connectionState == ConnectionState.DISCONNECTED) {
-                            FilledTonalButton(onClick = { viewModel.reconnect() }) {
-                                Text(stringResource(R.string.action_reconnect))
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                text = stringResource(
+                                    if (uiState.connectionState == ConnectionState.CONNECTING) {
+                                        R.string.service_connecting
+                                    } else {
+                                        R.string.service_disconnected
+                                    },
+                                ),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        },
+                        trailingContent = if (uiState.connectionState == ConnectionState.DISCONNECTED) {
+                            {
+                                FilledTonalButton(
+                                    onClick = { viewModel.reconnect() },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) {
+                                    Text(stringResource(R.string.action_reconnect))
+                                }
                             }
-                        }
-                    }
+                        } else {
+                            null
+                        },
+                        colors = ListItemDefaults.colors(
+                            containerColor = Color.Transparent,
+                            headlineColor = contentColor,
+                        ),
+                    )
                 }
             }
 

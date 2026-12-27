@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.avium.mountmanager.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,20 +18,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -70,7 +77,11 @@ private val HIDE_CONTENTS_PRESETS = listOf(
 
 private val FILESYSTEM_OPTIONS = listOf("ext4", "f2fs", "erofs", "exfat", "vfat", "ntfs")
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun RuleEditorSheet(
     initialDraft: RuleDraft,
@@ -115,6 +126,7 @@ fun RuleEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -135,64 +147,70 @@ fun RuleEditorSheet(
 
             Text(
                 text = stringResource(R.string.editor_step_app),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
             )
             Surface(
+                onClick = { showAppPicker = true },
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showAppPicker = true },
+                color = MaterialTheme.colorScheme.surfaceBright,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(14.dp),
-                ) {
-                    if (draft.packageName.isNotBlank()) {
-                        val label = selectedApp?.label.orEmpty().ifBlank { draft.packageName }
-                        AppIconBadge(packageName = draft.packageName, label = label)
-                        Column(modifier = Modifier.weight(1f)) {
+                if (draft.packageName.isNotBlank()) {
+                    val label = selectedApp?.label.orEmpty().ifBlank { draft.packageName }
+                    ListItem(
+                        leadingContent = {
+                            AppIconBadge(packageName = draft.packageName, label = label)
+                        },
+                        headlineContent = {
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                        },
+                        supportingContent = {
                             Text(
                                 text = draft.packageName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                        TextButton(onClick = { showAppPicker = true }) {
-                            Text(stringResource(R.string.editor_change_app))
-                        }
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_apps),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = stringResource(R.string.editor_pick_app),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                        },
+                        trailingContent = {
+                            TextButton(
+                                onClick = { showAppPicker = true },
+                                shapes = ButtonDefaults.shapes(),
+                            ) {
+                                Text(stringResource(R.string.editor_change_app))
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                } else {
+                    ListItem(
+                        leadingContent = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_apps),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.editor_pick_app),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
                 }
             }
 
             Text(
                 text = stringResource(R.string.editor_step_mode),
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
             )
             val modes = listOf(
                 "hide" to R.string.mode_hide_desc,
@@ -202,26 +220,45 @@ fun RuleEditorSheet(
                 "block" to R.string.mode_block_desc,
                 "dsu" to R.string.mode_dsu_desc,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                modes.forEach { (modeKey, _) ->
-                    FilterChip(
-                        selected = draft.mode == modeKey,
-                        onClick = {
-                            draft = draft.copy(mode = modeKey)
-                            validationErrorRes = null
-                        },
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(FormatUtils.modeIconRes(modeKey)),
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        label = { Text(stringResource(FormatUtils.modeLabelRes(modeKey))) },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                modes.chunked(3).forEach { rowModes ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        rowModes.forEachIndexed { index, (modeKey, _) ->
+                            val shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                rowModes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
+                            TonalToggleButton(
+                                checked = draft.mode == modeKey,
+                                onCheckedChange = {
+                                    if (it) {
+                                        draft = draft.copy(mode = modeKey)
+                                        validationErrorRes = null
+                                    }
+                                },
+                                shapes = shapes,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    painter = painterResource(FormatUtils.modeIconRes(modeKey)),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(FormatUtils.modeLabelRes(modeKey)),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
             val currentDescRes = modes.firstOrNull { it.first == draft.mode }?.second
@@ -272,7 +309,10 @@ fun RuleEditorSheet(
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     modifier = Modifier.weight(1f),
                 )
-                FilledTonalButton(onClick = { showDirBrowser = true }) {
+                FilledTonalButton(
+                    onClick = { showDirBrowser = true },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_folder),
                         contentDescription = null,
@@ -354,6 +394,7 @@ fun RuleEditorSheet(
                                 onRequestImportFile { id -> draft = draft.copy(assetId = id) }
                             }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_upload_file),
@@ -400,6 +441,7 @@ fun RuleEditorSheet(
                         onClick = {
                             onRequestImportImage { id -> draft = draft.copy(assetId = id) }
                         },
+                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_upload_file),
@@ -461,21 +503,11 @@ fun RuleEditorSheet(
                             }
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_enable_avb_verity),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = dsuVerityEnabled,
-                            onCheckedChange = { dsuVerityEnabled = it },
-                        )
-                    }
+                    SwitchSettingListItem(
+                        headline = stringResource(R.string.editor_enable_avb_verity),
+                        checked = dsuVerityEnabled,
+                        onCheckedChange = { dsuVerityEnabled = it },
+                    )
                     OutlinedTextField(
                         value = draft.relativePath,
                         onValueChange = { draft = draft.copy(relativePath = it) },
@@ -488,20 +520,11 @@ fun RuleEditorSheet(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = stringResource(R.string.editor_rule_enabled),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Switch(
-                    checked = draft.enabled,
-                    onCheckedChange = { draft = draft.copy(enabled = it) },
-                )
-            }
+            SwitchSettingListItem(
+                headline = stringResource(R.string.editor_rule_enabled),
+                checked = draft.enabled,
+                onCheckedChange = { draft = draft.copy(enabled = it) },
+            )
 
             if (validationErrorRes != null) {
                 Text(
@@ -519,6 +542,7 @@ fun RuleEditorSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.action_cancel))
@@ -552,6 +576,7 @@ fun RuleEditorSheet(
                             onSave(finalDraft)
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.action_save))

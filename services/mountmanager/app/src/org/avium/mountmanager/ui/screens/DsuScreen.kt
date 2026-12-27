@@ -21,19 +21,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,9 +68,11 @@ import org.avium.mountmanager.ui.RuleDraft
 import org.avium.mountmanager.ui.components.EmptyStateCard
 import org.avium.mountmanager.ui.components.FormatUtils
 import org.avium.mountmanager.ui.components.StatusPill
+import org.avium.mountmanager.ui.components.SwitchSettingListItem
+import org.avium.mountmanager.ui.components.groupedItemShape
 import org.avium.mountmanager.ui.theme.StatusPalette
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DsuScreen(
     serviceState: ServiceState?,
@@ -99,39 +110,42 @@ fun DsuScreen(
         item(key = "dsu_status") {
             Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceBright,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(bottom = if (anyRunning) 16.dp else 4.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.dsu_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        val avail = serviceState?.dsuAvailable == true
-                        StatusPill(
-                            text = stringResource(
-                                if (avail) R.string.dsu_available else R.string.dsu_unavailable,
-                            ),
-                            containerColor = if (avail) StatusPalette.healthyContainer() else StatusPalette.dangerContainer(),
-                            contentColor = if (avail) StatusPalette.healthyContent() else StatusPalette.dangerContent(),
-                            iconRes = R.drawable.ic_layers,
-                        )
-                    }
+                    val avail = serviceState?.dsuAvailable == true
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                text = stringResource(R.string.dsu_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        },
+                        trailingContent = {
+                            StatusPill(
+                                text = stringResource(
+                                    if (avail) R.string.dsu_available else R.string.dsu_unavailable,
+                                ),
+                                containerColor = if (avail) StatusPalette.healthyContainer() else StatusPalette.dangerContainer(),
+                                contentColor = if (avail) StatusPalette.healthyContent() else StatusPalette.dangerContent(),
+                                iconRes = R.drawable.ic_layers,
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
                     if (anyRunning) {
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = StatusPalette.warningContainer(),
                             contentColor = StatusPalette.warningContent(),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.dsu_running_warning),
@@ -157,92 +171,101 @@ fun DsuScreen(
                 val slotName = slotEntry.slot.orEmpty()
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MaterialTheme.colorScheme.surfaceBright,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(bottom = 16.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(R.string.dsu_slot_header, slotName),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            },
+                            trailingContent = {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (slotEntry.running) {
+                                        StatusPill(
+                                            text = stringResource(R.string.dsu_badge_running),
+                                            containerColor = StatusPalette.warningContainer(),
+                                            contentColor = StatusPalette.warningContent(),
+                                        )
+                                    }
+                                    if (slotEntry.active) {
+                                        StatusPill(
+                                            text = stringResource(R.string.dsu_badge_active),
+                                            containerColor = StatusPalette.healthyContainer(),
+                                            contentColor = StatusPalette.healthyContent(),
+                                        )
+                                    }
+                                    if (slotEntry.enabled) {
+                                        StatusPill(text = stringResource(R.string.dsu_badge_enabled))
+                                    }
+                                }
+                            },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.dsu_slot_header, slotName),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (slotEntry.running) {
-                                    StatusPill(
-                                        text = stringResource(R.string.dsu_badge_running),
-                                        containerColor = StatusPalette.warningContainer(),
-                                        contentColor = StatusPalette.warningContent(),
+                            if (!slotEntry.running) {
+                                DsuUserdataExternalSection(
+                                    slotEntry = slotEntry,
+                                    isBusy = isBusy,
+                                    onRequestMount = { userdataMountTarget = slotName },
+                                    onOpenFiles = { uuid ->
+                                        if (!openExternalStorageInFiles(context, uuid)) {
+                                            onShowError(R.string.msg_open_file_manager_failed)
+                                        }
+                                    },
+                                    onUnmount = { onUnmountUserdataExternal(slotName) },
+                                )
+                            }
+
+                            val partitions = slotEntry.partitions?.toList().orEmpty()
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                partitions.forEachIndexed { index, part ->
+                                    DsuPartitionCard(
+                                        slotName = part.slot.orEmpty().ifEmpty { slotName },
+                                        partition = part,
+                                        shape = groupedItemShape(index, partitions.size, outer = 20.dp, inner = 4.dp),
+                                        isBusy = isBusy,
+                                        onMap = { mapTarget = (part.slot.orEmpty().ifEmpty { slotName }) to part },
+                                        onUnmap = {
+                                            onUnmapPartition(
+                                                part.slot.orEmpty().ifEmpty { slotName },
+                                                part.name.orEmpty(),
+                                            )
+                                        },
+                                        onMount = { mountTarget = (part.slot.orEmpty().ifEmpty { slotName }) to part },
+                                        onUnmount = {
+                                            onUnmountPartition(
+                                                part.slot.orEmpty().ifEmpty { slotName },
+                                                part.name.orEmpty(),
+                                            )
+                                        },
+                                        onBindToApp = {
+                                            val s = part.slot.orEmpty().ifEmpty { slotName }
+                                            val n = part.name.orEmpty()
+                                            val extra = if (part.hasAvbHashtree) "$s/$n:verity" else "$s/$n"
+                                            onBindToApp(
+                                                RuleDraft(
+                                                    mode = "dsu",
+                                                    extra = extra,
+                                                    filesystem = part.fsType.orEmpty().ifBlank { "ext4" },
+                                                ),
+                                            )
+                                        },
                                     )
-                                }
-                                if (slotEntry.active) {
-                                    StatusPill(
-                                        text = stringResource(R.string.dsu_badge_active),
-                                        containerColor = StatusPalette.healthyContainer(),
-                                        contentColor = StatusPalette.healthyContent(),
-                                    )
-                                }
-                                if (slotEntry.enabled) {
-                                    StatusPill(text = stringResource(R.string.dsu_badge_enabled))
                                 }
                             }
-                        }
-
-                        if (!slotEntry.running) {
-                            DsuUserdataExternalSection(
-                                slotEntry = slotEntry,
-                                isBusy = isBusy,
-                                onRequestMount = { userdataMountTarget = slotName },
-                                onOpenFiles = { uuid ->
-                                    if (!openExternalStorageInFiles(context, uuid)) {
-                                        onShowError(R.string.msg_open_file_manager_failed)
-                                    }
-                                },
-                                onUnmount = { onUnmountUserdataExternal(slotName) },
-                            )
-                        }
-
-                        val partitions = slotEntry.partitions?.toList().orEmpty()
-                        partitions.forEach { part ->
-                            DsuPartitionCard(
-                                slotName = part.slot.orEmpty().ifEmpty { slotName },
-                                partition = part,
-                                isBusy = isBusy,
-                                onMap = { mapTarget = (part.slot.orEmpty().ifEmpty { slotName }) to part },
-                                onUnmap = {
-                                    onUnmapPartition(
-                                        part.slot.orEmpty().ifEmpty { slotName },
-                                        part.name.orEmpty(),
-                                    )
-                                },
-                                onMount = { mountTarget = (part.slot.orEmpty().ifEmpty { slotName }) to part },
-                                onUnmount = {
-                                    onUnmountPartition(
-                                        part.slot.orEmpty().ifEmpty { slotName },
-                                        part.name.orEmpty(),
-                                    )
-                                },
-                                onBindToApp = {
-                                    val s = part.slot.orEmpty().ifEmpty { slotName }
-                                    val n = part.name.orEmpty()
-                                    val extra = if (part.hasAvbHashtree) "$s/$n:verity" else "$s/$n"
-                                    onBindToApp(
-                                        RuleDraft(
-                                            mode = "dsu",
-                                            extra = extra,
-                                            filesystem = part.fsType.orEmpty().ifBlank { "ext4" },
-                                        ),
-                                    )
-                                },
-                            )
                         }
                     }
                 }
@@ -278,54 +301,49 @@ fun DsuScreen(
         var readOnly by remember(slotName, part.name) { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { mapTarget = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.dialog_map_dsu_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "$slotName / ${part.name.orEmpty()}",
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.editor_enable_avb_verity),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SwitchSettingListItem(
+                            headline = stringResource(R.string.editor_enable_avb_verity),
                             checked = enableVerity,
                             enabled = part.hasAvbHashtree,
                             onCheckedChange = { enableVerity = it },
+                            shape = groupedItemShape(0, 2, outer = 20.dp, inner = 4.dp),
                         )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(text = stringResource(R.string.field_read_only))
-                        Switch(
+                        SwitchSettingListItem(
+                            headline = stringResource(R.string.field_read_only),
                             checked = readOnly,
                             onCheckedChange = { readOnly = it },
+                            shape = groupedItemShape(1, 2, outer = 20.dp, inner = 4.dp),
                         )
                     }
                 }
             },
             confirmButton = {
-                FilledTonalButton(
+                Button(
                     onClick = {
                         onMapPartition(slotName, part.name.orEmpty(), enableVerity, readOnly)
                         mapTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.action_map))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mapTarget = null }) {
+                OutlinedButton(
+                    onClick = { mapTarget = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -337,8 +355,11 @@ fun DsuScreen(
             mutableStateOf(part.fsType.orEmpty().ifBlank { "ext4" })
         }
         var readOnly by remember(slotName, part.name) { mutableStateOf(true) }
+        val fsOptions = listOf("ext4", "erofs", "f2fs")
         AlertDialog(
             onDismissRequest = { mountTarget = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.dialog_mount_dsu_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -347,37 +368,50 @@ fun DsuScreen(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("ext4", "erofs", "f2fs").forEach { fs ->
-                            FilterChip(
-                                selected = fsType == fs,
-                                onClick = { fsType = fs },
-                                label = { Text(fs) },
-                            )
-                        }
-                    }
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(text = stringResource(R.string.field_read_only))
-                        Switch(checked = readOnly, onCheckedChange = { readOnly = it })
+                        fsOptions.forEachIndexed { index, fs ->
+                            val shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                fsOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
+                            TonalToggleButton(
+                                checked = fsType == fs,
+                                onCheckedChange = { if (it) fsType = fs },
+                                shapes = shapes,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(fs)
+                            }
+                        }
                     }
+                    SwitchSettingListItem(
+                        headline = stringResource(R.string.field_read_only),
+                        checked = readOnly,
+                        onCheckedChange = { readOnly = it },
+                    )
                 }
             },
             confirmButton = {
-                FilledTonalButton(
+                Button(
                     onClick = {
                         onMountPartition(slotName, part.name.orEmpty(), fsType, readOnly)
                         mountTarget = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.action_mount))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mountTarget = null }) {
+                OutlinedButton(
+                    onClick = { mountTarget = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -385,7 +419,7 @@ fun DsuScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DsuUserdataExternalSection(
     slotEntry: DsuSlotEntry,
@@ -411,112 +445,125 @@ private fun DsuUserdataExternalSection(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_storage),
-                    contentDescription = null,
-                    tint = if (mounted) {
-                        StatusPalette.healthyContent()
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    },
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = stringResource(R.string.dsu_userdata_external_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (mounted) {
-                    StatusPill(
-                        text = stringResource(R.string.dsu_userdata_badge_mounted),
-                        containerColor = StatusPalette.healthyContainer(),
-                        contentColor = StatusPalette.healthyContent(),
-                        iconRes = R.drawable.ic_verified_user,
-                    )
-                }
-            }
-
-            if (!mounted) {
-                Text(
-                    text = stringResource(R.string.dsu_userdata_external_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                FilledTonalButton(
-                    onClick = onRequestMount,
-                    enabled = !isBusy,
-                ) {
+            ListItem(
+                leadingContent = {
                     Icon(
-                        painter = painterResource(R.drawable.ic_shield_lock),
+                        painter = painterResource(R.drawable.ic_storage),
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        tint = if (mounted) {
+                            StatusPalette.healthyContent()
+                        } else {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        },
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_mount_dsu_userdata_external))
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (externalPath.isNotBlank()) {
-                        Text(
-                            text = "${stringResource(R.string.label_mount_path)}: $externalPath",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
+                },
+                headlineContent = {
+                    Text(
+                        text = stringResource(R.string.dsu_userdata_external_title),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                supportingContent = if (!mounted) {
+                    {
+                        Text(text = stringResource(R.string.dsu_userdata_external_subtitle))
+                    }
+                } else {
+                    null
+                },
+                trailingContent = if (mounted) {
+                    {
+                        StatusPill(
+                            text = stringResource(R.string.dsu_userdata_badge_mounted),
+                            containerColor = StatusPalette.healthyContainer(),
+                            contentColor = StatusPalette.healthyContent(),
+                            iconRes = R.drawable.ic_verified_user,
                         )
                     }
-                    if (volId.isNotBlank()) {
-                        Text(
-                            text = "volId: $volId",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (uuid.isNotBlank()) {
-                        Text(
-                            text = "UUID: $uuid",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                } else {
+                    null
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                if (!mounted) {
                     FilledTonalButton(
-                        onClick = { onOpenFiles(uuid) },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_folder),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_open_file_manager))
-                    }
-                    OutlinedButton(
-                        onClick = onUnmount,
+                        onClick = onRequestMount,
+                        shapes = ButtonDefaults.shapes(),
                         enabled = !isBusy,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_link_off),
+                            painter = painterResource(R.drawable.ic_shield_lock),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_unmount_dsu_userdata_external))
+                        Text(stringResource(R.string.action_mount_dsu_userdata_external))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (externalPath.isNotBlank()) {
+                            Text(
+                                text = "${stringResource(R.string.label_mount_path)}: $externalPath",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (volId.isNotBlank()) {
+                            Text(
+                                text = "volId: $volId",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (uuid.isNotBlank()) {
+                            Text(
+                                text = "UUID: $uuid",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = { onOpenFiles(uuid) },
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_folder),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_open_file_manager))
+                        }
+                        OutlinedButton(
+                            onClick = onUnmount,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_link_off),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.action_unmount_dsu_userdata_external))
+                        }
                     }
                 }
             }
@@ -524,6 +571,7 @@ private fun DsuUserdataExternalSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DsuUserdataMountDialog(
     slotName: String,
@@ -543,6 +591,8 @@ private fun DsuUserdataMountDialog(
 
     AlertDialog(
         onDismissRequest = closeSafely,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_mount_dsu_userdata_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -569,7 +619,10 @@ private fun DsuUserdataMountDialog(
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
-                        IconButton(onClick = { showSecret = !showSecret }) {
+                        IconButton(
+                            onClick = { showSecret = !showSecret },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
                             Icon(
                                 painter = painterResource(
                                     if (showSecret) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
@@ -581,18 +634,15 @@ private fun DsuUserdataMountDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.field_read_only))
-                    Switch(checked = readOnly, onCheckedChange = { readOnly = it })
-                }
+                SwitchSettingListItem(
+                    headline = stringResource(R.string.field_read_only),
+                    checked = readOnly,
+                    onCheckedChange = { readOnly = it },
+                )
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 enabled = !isBusy,
                 onClick = {
                     val submitted = secret
@@ -600,18 +650,23 @@ private fun DsuUserdataMountDialog(
                     showSecret = false
                     onConfirm(submitted, readOnly)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(R.string.action_mount))
             }
         },
         dismissButton = {
-            TextButton(onClick = closeSafely) {
+            OutlinedButton(
+                onClick = closeSafely,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DsuFbePasswordDialog(
     prompt: DsuFbePasswordPrompt,
@@ -633,6 +688,8 @@ private fun DsuFbePasswordDialog(
 
     AlertDialog(
         onDismissRequest = closeSafely,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -695,6 +752,7 @@ private fun DsuFbePasswordDialog(
                     trailingIcon = {
                         IconButton(
                             onClick = { showSecret = !showSecret },
+                            shapes = IconButtonDefaults.shapes(),
                             enabled = !isBusy,
                         ) {
                             Icon(
@@ -708,22 +766,16 @@ private fun DsuFbePasswordDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.field_read_only))
-                    Switch(
-                        checked = readOnly,
-                        enabled = !isBusy,
-                        onCheckedChange = { readOnly = it },
-                    )
-                }
+                SwitchSettingListItem(
+                    headline = stringResource(R.string.field_read_only),
+                    checked = readOnly,
+                    enabled = !isBusy,
+                    onCheckedChange = { readOnly = it },
+                )
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 enabled = !isBusy && secret.isNotEmpty(),
                 onClick = {
                     val submitted = secret
@@ -731,14 +783,16 @@ private fun DsuFbePasswordDialog(
                     showSecret = false
                     onSubmit(submitted, readOnly)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(R.string.action_unlock_and_mount))
             }
         },
         dismissButton = {
-            TextButton(
+            OutlinedButton(
                 enabled = !isBusy,
                 onClick = closeSafely,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(R.string.action_cancel))
             }
@@ -790,11 +844,12 @@ private fun openExternalStorageInFiles(context: Context, uuid: String): Boolean 
     return false
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DsuPartitionCard(
     slotName: String,
     partition: DsuPartitionEntry,
+    shape: Shape,
     isBusy: Boolean,
     onMap: () -> Unit,
     onUnmap: () -> Unit,
@@ -804,151 +859,173 @@ private fun DsuPartitionCard(
 ) {
     val isMounted = !partition.mountPath.isNullOrBlank()
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = partition.name.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    text = FormatUtils.formatBytes(partition.sizeBytes),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (partition.mapped) {
-                    StatusPill(
-                        text = stringResource(R.string.dsu_badge_mapped),
-                        containerColor = StatusPalette.healthyContainer(),
-                        contentColor = StatusPalette.healthyContent(),
-                    )
-                }
-                if (partition.hasAvbHashtree) {
-                    StatusPill(
-                        text = stringResource(R.string.dsu_badge_avb),
-                        iconRes = R.drawable.ic_verified_user,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                if (!partition.fsType.isNullOrBlank()) {
-                    StatusPill(text = partition.fsType.orEmpty())
-                }
-                StatusPill(
-                    text = stringResource(
-                        if (partition.readOnly) R.string.label_read_only else R.string.label_read_write,
-                    ),
-                )
-            }
-
-            if (partition.inUseByRunningDsu) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = StatusPalette.dangerContainer(),
-                    contentColor = StatusPalette.dangerContent(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+            ListItem(
+                headlineContent = {
                     Text(
-                        text = stringResource(R.string.dsu_badge_locked),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (!partition.blockDevice.isNullOrBlank()) {
-                    Text(
-                        text = "dev: ${partition.blockDevice}",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = partition.name.orEmpty(),
+                        fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
+                    )
+                },
+                trailingContent = {
+                    Text(
+                        text = FormatUtils.formatBytes(partition.sizeBytes),
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (!partition.verityDevice.isNullOrBlank()) {
-                    Text(
-                        text = "verity: ${partition.verityDevice}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (isMounted) {
-                    Text(
-                        text = "${stringResource(R.string.label_mount_path)}: ${partition.mountPath}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                if (!partition.mapped) {
-                    FilledTonalButton(onClick = onMap, enabled = !isBusy) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_link),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (partition.mapped) {
+                        StatusPill(
+                            text = stringResource(R.string.dsu_badge_mapped),
+                            containerColor = StatusPalette.healthyContainer(),
+                            contentColor = StatusPalette.healthyContent(),
                         )
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_map))
                     }
-                } else {
-                    if (!isMounted) {
-                        FilledTonalButton(onClick = onMount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_mount))
+                    if (partition.hasAvbHashtree) {
+                        StatusPill(
+                            text = stringResource(R.string.dsu_badge_avb),
+                            iconRes = R.drawable.ic_verified_user,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    if (!partition.fsType.isNullOrBlank()) {
+                        StatusPill(text = partition.fsType.orEmpty())
+                    }
+                    StatusPill(
+                        text = stringResource(
+                            if (partition.readOnly) R.string.label_read_only else R.string.label_read_write,
+                        ),
+                    )
+                }
+
+                if (partition.inUseByRunningDsu) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = StatusPalette.dangerContainer(),
+                        contentColor = StatusPalette.dangerContent(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dsu_badge_locked),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (!partition.blockDevice.isNullOrBlank()) {
+                        Text(
+                            text = "dev: ${partition.blockDevice}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (!partition.verityDevice.isNullOrBlank()) {
+                        Text(
+                            text = "verity: ${partition.verityDevice}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (isMounted) {
+                        Text(
+                            text = "${stringResource(R.string.label_mount_path)}: ${partition.mountPath}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!partition.mapped) {
+                        FilledTonalButton(
+                            onClick = onMap,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_link),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_map))
                         }
                     } else {
-                        OutlinedButton(onClick = onUnmount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_unmount))
+                        if (!isMounted) {
+                            FilledTonalButton(
+                                onClick = onMount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_mount))
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onUnmount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_unmount))
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onUnmap,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy && !partition.inUseByRunningDsu,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_link_off),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.action_unmap))
                         }
                     }
                     OutlinedButton(
-                        onClick = onUnmap,
-                        enabled = !isBusy && !partition.inUseByRunningDsu,
+                        onClick = onBindToApp,
+                        shapes = ButtonDefaults.shapes(),
+                        enabled = !isBusy,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_link_off),
+                            painter = painterResource(R.drawable.ic_apps),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_unmap))
+                        Text(stringResource(R.string.action_bind_to_app))
                     }
-                }
-                OutlinedButton(onClick = onBindToApp, enabled = !isBusy) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_apps),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_bind_to_app))
                 }
             }
         }

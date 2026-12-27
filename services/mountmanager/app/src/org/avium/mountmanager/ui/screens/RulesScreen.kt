@@ -11,21 +11,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -37,8 +41,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -56,9 +61,10 @@ import org.avium.mountmanager.ui.components.EmptyStateCard
 import org.avium.mountmanager.ui.components.FormatUtils
 import org.avium.mountmanager.ui.components.MountInfoDialog
 import org.avium.mountmanager.ui.components.StatusPill
+import org.avium.mountmanager.ui.components.groupedItemShape
 import org.avium.mountmanager.ui.theme.StatusPalette
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RulesScreen(
     serviceState: ServiceState?,
@@ -98,7 +104,7 @@ fun RulesScreen(
 
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "hero_summary") {
@@ -117,7 +123,10 @@ fun RulesScreen(
                 3 to R.string.filter_block,
                 4 to R.string.filter_dsu,
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+            ) {
                 items(filters) { (id, res) ->
                     FilterChip(
                         selected = filterTab == id,
@@ -137,13 +146,17 @@ fun RulesScreen(
                 )
             }
         } else {
-            items(filteredRules, key = { it.id.orEmpty().ifBlank { "${it.packageName}:${it.target}" } }) { rule ->
+            itemsIndexed(
+                filteredRules,
+                key = { _, it -> it.id.orEmpty().ifBlank { "${it.packageName}:${it.target}" } },
+            ) { index, rule ->
                 val pkg = rule.packageName.orEmpty()
                 val app = appMap["${rule.userId}:$pkg"] ?: appByPkg[pkg]
                 val label = app?.label.orEmpty().ifBlank { pkg }
                 RuleCard(
                     rule = rule,
                     appLabel = label,
+                    shape = groupedItemShape(index, filteredRules.size, outer = 20.dp, inner = 4.dp),
                     onToggle = { enabled -> onToggleRule(rule.id.orEmpty(), enabled) },
                     onEdit = { onEditRule(rule) },
                     onForceStop = { onForceStop(pkg, rule.userId) },
@@ -198,7 +211,7 @@ fun RulesScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ServiceSummaryCard(
     state: ServiceState?,
@@ -207,19 +220,15 @@ private fun ServiceSummaryCard(
 ) {
     Surface(
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(bottom = 16.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            ListItem(
+                headlineContent = {
                     Text(
                         text = stringResource(
                             if (state?.ready == true) R.string.service_ready else R.string.service_degraded,
@@ -227,33 +236,38 @@ private fun ServiceSummaryCard(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    if (!state?.message.isNullOrBlank()) {
+                },
+                supportingContent = state?.message?.takeIf { it.isNotBlank() }?.let { msg ->
+                    {
                         Text(
-                            text = state!!.message.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = msg,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-                FilledTonalButton(
-                    onClick = onApplyNow,
-                    enabled = !isBusy,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_apply_now))
-                }
-            }
+                },
+                trailingContent = {
+                    FilledTonalButton(
+                        onClick = onApplyNow,
+                        shapes = ButtonDefaults.shapes(),
+                        enabled = !isBusy,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_apply_now))
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
                 DaemonStatusPill(
                     label = stringResource(R.string.pill_mountns),
@@ -271,7 +285,9 @@ private fun ServiceSummaryCard(
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
             ) {
                 SummaryMetricBox(
                     label = stringResource(R.string.metric_active_rules),
@@ -314,7 +330,7 @@ private fun SummaryMetricBox(
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier,
     ) {
         Column(
@@ -339,11 +355,12 @@ private fun SummaryMetricBox(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RuleCard(
     rule: MountRule,
     appLabel: String,
+    shape: Shape,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onForceStop: () -> Unit,
@@ -352,147 +369,152 @@ private fun RuleCard(
 ) {
     val pkg = rule.packageName.orEmpty()
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(bottom = 10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                AppIconBadge(packageName = pkg, label = appLabel)
-                Column(modifier = Modifier.weight(1f)) {
+            ListItem(
+                leadingContent = {
+                    AppIconBadge(packageName = pkg, label = appLabel)
+                },
+                headlineContent = {
                     Text(
                         text = appLabel,
-                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                },
+                supportingContent = {
                     Text(
                         text = pkg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-                Switch(
-                    checked = rule.enabled,
-                    onCheckedChange = onToggle,
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StatusPill(
-                    text = stringResource(FormatUtils.modeLabelRes(rule.mode)),
-                    iconRes = FormatUtils.modeIconRes(rule.mode),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                if (rule.userId != 0) {
-                    StatusPill(text = stringResource(R.string.label_user_profile, rule.userId))
-                }
-                if (!rule.extra.isNullOrBlank()) {
-                    StatusPill(text = rule.extra.orEmpty())
-                }
-                if (!rule.filesystem.isNullOrBlank() && rule.mode == "block") {
-                    StatusPill(text = rule.filesystem.orEmpty())
-                }
-            }
-
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = rule.target.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    val meta = buildList {
-                        if (!rule.assetId.isNullOrBlank()) add(rule.assetId.orEmpty())
-                        if (!rule.relativePath.isNullOrBlank()) add(rule.relativePath.orEmpty())
-                    }.joinToString(" · ")
-                    if (meta.isNotEmpty()) {
-                        Text(
-                            text = meta,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            val statusText = rule.status.orEmpty().ifBlank {
-                if (rule.enabled) stringResource(R.string.label_running) else stringResource(R.string.label_stopped)
-            }
-            Text(
-                text = stringResource(R.string.rule_status_applied, rule.appliedPidCount, statusText),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (rule.appliedPidCount > 0) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
+                trailingContent = {
+                    Switch(
+                        checked = rule.enabled,
+                        onCheckedChange = onToggle,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                TextButton(onClick = onEdit) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_edit))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StatusPill(
+                        text = stringResource(FormatUtils.modeLabelRes(rule.mode)),
+                        iconRes = FormatUtils.modeIconRes(rule.mode),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    if (rule.userId != 0) {
+                        StatusPill(text = stringResource(R.string.label_user_profile, rule.userId))
+                    }
+                    if (!rule.extra.isNullOrBlank()) {
+                        StatusPill(text = rule.extra.orEmpty())
+                    }
+                    if (!rule.filesystem.isNullOrBlank() && rule.mode == "block") {
+                        StatusPill(text = rule.filesystem.orEmpty())
+                    }
                 }
-                TextButton(onClick = onForceStop) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_stop_circle),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_force_stop))
+
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = rule.target.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        val meta = buildList {
+                            if (!rule.assetId.isNullOrBlank()) add(rule.assetId.orEmpty())
+                            if (!rule.relativePath.isNullOrBlank()) add(rule.relativePath.orEmpty())
+                        }.joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
-                TextButton(onClick = onInspectMountinfo) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_terminal),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_mountinfo))
+
+                val statusText = rule.status.orEmpty().ifBlank {
+                    if (rule.enabled) stringResource(R.string.label_running) else stringResource(R.string.label_stopped)
                 }
-                TextButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        stringResource(R.string.action_delete),
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                Text(
+                    text = stringResource(R.string.rule_status_applied, rule.appliedPidCount, statusText),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (rule.appliedPidCount > 0) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TextButton(onClick = onEdit, shapes = ButtonDefaults.shapes()) {
+                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_edit))
+                    }
+                    TextButton(onClick = onForceStop, shapes = ButtonDefaults.shapes()) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_stop_circle),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_force_stop))
+                    }
+                    TextButton(onClick = onInspectMountinfo, shapes = ButtonDefaults.shapes()) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_terminal),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_mountinfo))
+                    }
+                    TextButton(onClick = onDelete, shapes = ButtonDefaults.shapes()) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            stringResource(R.string.action_delete),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }

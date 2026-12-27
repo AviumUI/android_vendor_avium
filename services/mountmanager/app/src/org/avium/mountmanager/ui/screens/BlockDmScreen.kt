@@ -19,31 +19,37 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -74,13 +82,15 @@ import org.avium.mountmanager.ui.components.FormatUtils
 import org.avium.mountmanager.ui.components.SectionHeader
 import org.avium.mountmanager.ui.components.SegmentedSubTabs
 import org.avium.mountmanager.ui.components.StatusPill
+import org.avium.mountmanager.ui.components.SwitchSettingListItem
+import org.avium.mountmanager.ui.components.groupedItemShape
 import org.avium.mountmanager.ui.theme.StatusPalette
 
 private val VERITY_MODES = listOf("eio", "restart", "ignore_corruption", "check_at_most_once")
 private val FS_TYPES = listOf("ext4", "f2fs", "erofs", "exfat", "vfat", "ntfs")
 private val FORMAT_FS_TYPES = listOf("ext4", "f2fs", "exfat", "vfat", "ntfs")
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BlockDmScreen(
     blockDevices: List<BlockDeviceEntry>,
@@ -186,7 +196,7 @@ fun BlockDmScreen(
             0 -> {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(key = "block_search") {
@@ -197,13 +207,18 @@ fun BlockDmScreen(
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (blockQuery.isNotEmpty()) {
-                                    IconButton(onClick = { blockQuery = "" }) {
+                                    IconButton(
+                                        onClick = { blockQuery = "" },
+                                        shapes = IconButtonDefaults.shapes(),
+                                    ) {
                                         Icon(Icons.Rounded.Clear, contentDescription = null)
                                     }
                                 }
                             },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 4.dp),
                         )
                     }
                     item(key = "block_filters") {
@@ -214,7 +229,10 @@ fun BlockDmScreen(
                             3 to R.string.filter_dsu,
                             4 to R.string.filter_managed,
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        ) {
                             items(chips) { (id, res) ->
                                 FilterChip(
                                     selected = blockFilter == id,
@@ -232,9 +250,13 @@ fun BlockDmScreen(
                             )
                         }
                     } else {
-                        items(filteredBlocks, key = { it.devPath.orEmpty().ifBlank { it.name.orEmpty() } }) { dev ->
+                        itemsIndexed(
+                            filteredBlocks,
+                            key = { _, it -> it.devPath.orEmpty().ifBlank { it.name.orEmpty() } },
+                        ) { index, dev ->
                             BlockDeviceCard(
                                 entry = dev,
+                                shape = groupedItemShape(index, filteredBlocks.size, outer = 20.dp, inner = 4.dp),
                                 onInspectAvb = {
                                     avbInspectTarget = dev.devPath.orEmpty().ifBlank { dev.name.orEmpty() }
                                 },
@@ -247,14 +269,16 @@ fun BlockDmScreen(
             1 -> {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(key = "dm_create_bar") {
                         Surface(
                             shape = MaterialTheme.shapes.large,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.surfaceBright,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
                         ) {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,6 +287,7 @@ fun BlockDmScreen(
                             ) {
                                 FilledTonalButton(
                                     onClick = { showLinearDialog = true },
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !isBusy,
                                 ) {
                                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -274,6 +299,7 @@ fun BlockDmScreen(
                                         avbVerityPrefillDevice = null
                                         showAvbVerityDialog = true
                                     },
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !isBusy,
                                 ) {
                                     Icon(
@@ -286,12 +312,14 @@ fun BlockDmScreen(
                                 }
                                 OutlinedButton(
                                     onClick = { showManualVerityDialog = true },
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !isBusy,
                                 ) {
                                     Text(stringResource(R.string.action_create_verity_manual))
                                 }
                                 OutlinedButton(
                                     onClick = { showCryptDialog = true },
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !isBusy,
                                 ) {
                                     Icon(
@@ -314,13 +342,17 @@ fun BlockDmScreen(
                             )
                         }
                     } else {
-                        items(dmDevices, key = { it.name.orEmpty().ifBlank { it.devPath.orEmpty() } }) { dm ->
+                        itemsIndexed(
+                            dmDevices,
+                            key = { _, it -> it.name.orEmpty().ifBlank { it.devPath.orEmpty() } },
+                        ) { index, dm ->
                             val managedRes = managedById["dm:${dm.name}"]
                                 ?: managedByPath[dm.devPath.orEmpty()]
                             val resourceId = managedRes?.id.orEmpty().ifBlank { "dm:${dm.name}" }
                             DmDeviceCard(
                                 entry = dm,
                                 managedRes = managedRes,
+                                shape = groupedItemShape(index, dmDevices.size, outer = 20.dp, inner = 4.dp),
                                 isBusy = isBusy,
                                 onToggleSuspend = { onSetSuspended(resourceId, !dm.suspended) },
                                 onMount = { mountTargetId = resourceId },
@@ -338,7 +370,7 @@ fun BlockDmScreen(
             else -> {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     item(key = "asset_actions") {
@@ -346,7 +378,11 @@ fun BlockDmScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            FilledTonalButton(onClick = onImportImage, enabled = !isBusy) {
+                            FilledTonalButton(
+                                onClick = onImportImage,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_upload_file),
                                     contentDescription = null,
@@ -355,7 +391,11 @@ fun BlockDmScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.action_import_image))
                             }
-                            OutlinedButton(onClick = onImportFolder, enabled = !isBusy) {
+                            OutlinedButton(
+                                onClick = onImportFolder,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_folder),
                                     contentDescription = null,
@@ -369,6 +409,7 @@ fun BlockDmScreen(
                                     attachLoopImagePrefill = null
                                     showAttachLoopDialog = true
                                 },
+                                shapes = ButtonDefaults.shapes(),
                                 enabled = !isBusy,
                             ) {
                                 Text(stringResource(R.string.action_attach_loop))
@@ -388,9 +429,10 @@ fun BlockDmScreen(
                             item(key = "hdr_managed") {
                                 SectionHeader(title = stringResource(R.string.section_managed_resources))
                             }
-                            items(managedResources, key = { "res:${it.id}" }) { res ->
+                            itemsIndexed(managedResources, key = { _, it -> "res:${it.id}" }) { index, res ->
                                 ManagedResourceCard(
                                     res = res,
+                                    shape = groupedItemShape(index, managedResources.size, outer = 20.dp, inner = 4.dp),
                                     isBusy = isBusy,
                                     onAttachLoop = {
                                         attachLoopImagePrefill = res.id.orEmpty().removePrefix("image:")
@@ -410,9 +452,10 @@ fun BlockDmScreen(
                             item(key = "hdr_assets") {
                                 SectionHeader(title = stringResource(R.string.section_imported_assets))
                             }
-                            items(assets, key = { "asset:${it.id}" }) { asset ->
+                            itemsIndexed(assets, key = { _, it -> "asset:${it.id}" }) { index, asset ->
                                 AssetCard(
                                     asset = asset,
+                                    shape = groupedItemShape(index, assets.size, outer = 20.dp, inner = 4.dp),
                                     isBusy = isBusy,
                                     onAttachLoop = {
                                         attachLoopImagePrefill = asset.name.orEmpty().ifBlank { asset.id.orEmpty() }
@@ -504,6 +547,8 @@ fun BlockDmScreen(
         val effectiveReadOnly = readOnly || fsType == "erofs"
         AlertDialog(
             onDismissRequest = { mountTargetId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.dialog_mount_device_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -528,32 +573,30 @@ fun BlockDmScreen(
                             )
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.field_read_only))
-                        Switch(
-                            checked = effectiveReadOnly,
-                            enabled = fsType != "erofs",
-                            onCheckedChange = { readOnly = it },
-                        )
-                    }
+                    SwitchSettingListItem(
+                        headline = stringResource(R.string.field_read_only),
+                        checked = effectiveReadOnly,
+                        enabled = fsType != "erofs",
+                        onCheckedChange = { readOnly = it },
+                    )
                 }
             },
             confirmButton = {
-                FilledTonalButton(
+                Button(
                     onClick = {
                         onMountManaged(id, fsType, effectiveReadOnly)
                         mountTargetId = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(R.string.action_mount))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { mountTargetId = null }) {
+                OutlinedButton(
+                    onClick = { mountTargetId = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -564,6 +607,8 @@ fun BlockDmScreen(
         var fsType by remember(id) { mutableStateOf("ext4") }
         AlertDialog(
             onDismissRequest = { formatTargetId = null },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text(stringResource(R.string.dialog_format_device_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -592,6 +637,7 @@ fun BlockDmScreen(
                         onFormatManaged(id, fsType)
                         formatTargetId = null
                     },
+                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
@@ -601,7 +647,10 @@ fun BlockDmScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { formatTargetId = null }) {
+                OutlinedButton(
+                    onClick = { formatTargetId = null },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
@@ -623,139 +672,147 @@ fun BlockDmScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BlockDeviceCard(
     entry: BlockDeviceEntry,
+    shape: Shape,
     onInspectAvb: () -> Unit,
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(bottom = 10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            ListItem(
+                headlineContent = {
                     Text(
                         text = entry.dmName.orEmpty().ifBlank { entry.name.orEmpty() },
-                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     )
+                },
+                supportingContent = {
                     Text(
                         text = entry.devPath.orEmpty(),
+                        fontFamily = FontFamily.Monospace,
+                    )
+                },
+                trailingContent = {
+                    Text(
+                        text = FormatUtils.formatBytes(entry.sizeBytes),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!entry.kind.isNullOrBlank()) {
+                        StatusPill(text = entry.kind.orEmpty())
+                    }
+                    if (!entry.fsType.isNullOrBlank()) {
+                        StatusPill(
+                            text = entry.fsType.orEmpty(),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    StatusPill(
+                        text = stringResource(
+                            if (entry.readOnly) R.string.label_read_only else R.string.label_read_write,
+                        ),
+                    )
+                    if (entry.isManaged) {
+                        StatusPill(
+                            text = stringResource(R.string.label_managed),
+                            containerColor = StatusPalette.healthyContainer(),
+                            contentColor = StatusPalette.healthyContent(),
+                        )
+                    }
+                    if (entry.isDsu) {
+                        StatusPill(
+                            text = stringResource(R.string.label_dsu_badge),
+                            containerColor = StatusPalette.warningContainer(),
+                            contentColor = StatusPalette.warningContent(),
+                        )
+                    }
+                }
+
+                if (!entry.byNameAlias.isNullOrBlank()) {
+                    Text(
+                        text = "${stringResource(R.string.label_alias)}: ${entry.byNameAlias}",
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = FormatUtils.formatBytes(entry.sizeBytes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                if (!entry.backingFile.isNullOrBlank()) {
+                    Text(
+                        text = "${stringResource(R.string.label_backing_file)}: ${entry.backingFile}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val slaves = entry.slaves?.toList().orEmpty()
+                if (slaves.isNotEmpty()) {
+                    Text(
+                        text = "${stringResource(R.string.label_slaves)}: ${slaves.joinToString(", ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val holders = entry.holders?.toList().orEmpty()
+                if (holders.isNotEmpty()) {
+                    Text(
+                        text = "${stringResource(R.string.label_holders)}: ${holders.joinToString(", ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (!entry.kind.isNullOrBlank()) {
-                    StatusPill(text = entry.kind.orEmpty())
-                }
-                if (!entry.fsType.isNullOrBlank()) {
-                    StatusPill(
-                        text = entry.fsType.orEmpty(),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                StatusPill(
-                    text = stringResource(
-                        if (entry.readOnly) R.string.label_read_only else R.string.label_read_write,
-                    ),
-                )
-                if (entry.isManaged) {
-                    StatusPill(
-                        text = stringResource(R.string.label_managed),
-                        containerColor = StatusPalette.healthyContainer(),
-                        contentColor = StatusPalette.healthyContent(),
-                    )
-                }
-                if (entry.isDsu) {
-                    StatusPill(
-                        text = stringResource(R.string.label_dsu_badge),
-                        containerColor = StatusPalette.warningContainer(),
-                        contentColor = StatusPalette.warningContent(),
-                    )
-                }
-            }
-
-            if (!entry.byNameAlias.isNullOrBlank()) {
-                Text(
-                    text = "${stringResource(R.string.label_alias)}: ${entry.byNameAlias}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (!entry.backingFile.isNullOrBlank()) {
-                Text(
-                    text = "${stringResource(R.string.label_backing_file)}: ${entry.backingFile}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val slaves = entry.slaves?.toList().orEmpty()
-            if (slaves.isNotEmpty()) {
-                Text(
-                    text = "${stringResource(R.string.label_slaves)}: ${slaves.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val holders = entry.holders?.toList().orEmpty()
-            if (holders.isNotEmpty()) {
-                Text(
-                    text = "${stringResource(R.string.label_holders)}: ${holders.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                TextButton(onClick = onInspectAvb) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_verified_user),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_inspect_avb))
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        onClick = onInspectAvb,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_verified_user),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_inspect_avb))
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DmDeviceCard(
     entry: DmDeviceEntry,
     managedRes: ManagedResourceEntry?,
+    shape: Shape,
     isBusy: Boolean,
     onToggleSuspend: () -> Unit,
     onMount: () -> Unit,
@@ -777,167 +834,198 @@ private fun DmDeviceCard(
     val isMissing = managedRes?.status.orEmpty().contains("missing", ignoreCase = true)
 
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            ListItem(
+                headlineContent = {
                     Text(
                         text = entry.name.orEmpty(),
-                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     )
+                },
+                supportingContent = {
                     Text(
                         text = entry.devPath.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                Text(
-                    text = FormatUtils.formatBytes(entry.sizeBytes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                },
+                trailingContent = {
+                    Text(
+                        text = FormatUtils.formatBytes(entry.sizeBytes),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                targetTypes.forEach { t ->
-                    StatusPill(
-                        text = t,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-                when (entry.verityState.orEmpty().uppercase(Locale.US)) {
-                    "V" -> StatusPill(
-                        text = stringResource(R.string.label_verity_valid),
-                        iconRes = R.drawable.ic_verified_user,
-                        containerColor = StatusPalette.healthyContainer(),
-                        contentColor = StatusPalette.healthyContent(),
-                    )
-                    "C" -> StatusPill(
-                        text = stringResource(R.string.label_verity_corrupted),
-                        iconRes = R.drawable.ic_shield_lock,
-                        containerColor = StatusPalette.dangerContainer(),
-                        contentColor = StatusPalette.dangerContent(),
-                    )
-                }
-                if (entry.suspended) {
-                    StatusPill(
-                        text = stringResource(R.string.label_suspended),
-                        containerColor = StatusPalette.warningContainer(),
-                        contentColor = StatusPalette.warningContent(),
-                    )
-                }
-                if (entry.managed) {
-                    StatusPill(
-                        text = stringResource(R.string.label_managed),
-                        containerColor = StatusPalette.healthyContainer(),
-                        contentColor = StatusPalette.healthyContent(),
-                    )
-                }
-                StatusPill(
-                    text = stringResource(
-                        if (entry.readOnly) R.string.label_read_only else R.string.label_read_write,
-                    ),
-                )
-            }
-
-            if (summaries.isNotEmpty()) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier.padding(10.dp),
-                    ) {
-                        summaries.forEach { line ->
-                            Text(
-                                text = line,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (isMounted) {
-                Text(
-                    text = "${stringResource(R.string.label_mount_path)}: ${managedRes!!.mountPath}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-
-            if (entry.managed || managedRes != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    OutlinedButton(onClick = onToggleSuspend, enabled = !isBusy) {
-                        Icon(
-                            painter = painterResource(
-                                if (entry.suspended) R.drawable.ic_link else R.drawable.ic_pause_circle,
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            stringResource(
-                                if (entry.suspended) R.string.action_resume else R.string.action_suspend,
-                            ),
+                    targetTypes.forEach { t ->
+                        StatusPill(
+                            text = t,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
-                    if (!isMounted) {
-                        FilledTonalButton(onClick = onMount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_mount))
-                        }
-                        OutlinedButton(onClick = onCheckFs, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_check_fs))
-                        }
-                        if (!entry.readOnly && managedRes?.readOnly != true) {
-                            OutlinedButton(onClick = onFormatFs, enabled = !isBusy) {
+                    when (entry.verityState.orEmpty().uppercase(Locale.US)) {
+                        "V" -> StatusPill(
+                            text = stringResource(R.string.label_verity_valid),
+                            iconRes = R.drawable.ic_verified_user,
+                            containerColor = StatusPalette.healthyContainer(),
+                            contentColor = StatusPalette.healthyContent(),
+                        )
+                        "C" -> StatusPill(
+                            text = stringResource(R.string.label_verity_corrupted),
+                            iconRes = R.drawable.ic_shield_lock,
+                            containerColor = StatusPalette.dangerContainer(),
+                            contentColor = StatusPalette.dangerContent(),
+                        )
+                    }
+                    if (entry.suspended) {
+                        StatusPill(
+                            text = stringResource(R.string.label_suspended),
+                            containerColor = StatusPalette.warningContainer(),
+                            contentColor = StatusPalette.warningContent(),
+                        )
+                    }
+                    if (entry.managed) {
+                        StatusPill(
+                            text = stringResource(R.string.label_managed),
+                            containerColor = StatusPalette.healthyContainer(),
+                            contentColor = StatusPalette.healthyContent(),
+                        )
+                    }
+                    StatusPill(
+                        text = stringResource(
+                            if (entry.readOnly) R.string.label_read_only else R.string.label_read_write,
+                        ),
+                    )
+                }
+
+                if (summaries.isNotEmpty()) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(10.dp),
+                        ) {
+                            summaries.forEach { line ->
                                 Text(
-                                    stringResource(R.string.action_format_fs),
-                                    color = MaterialTheme.colorScheme.error,
+                                    text = line,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = FontFamily.Monospace,
                                 )
                             }
                         }
-                    } else {
-                        OutlinedButton(onClick = onUnmount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_unmount))
-                        }
                     }
-                    if (isMissing) {
-                        OutlinedButton(onClick = onForgetMissing, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_forget_missing))
+                }
+
+                if (isMounted) {
+                    Text(
+                        text = "${stringResource(R.string.label_mount_path)}: ${managedRes!!.mountPath}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                if (entry.managed || managedRes != null) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onToggleSuspend,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (entry.suspended) R.drawable.ic_link else R.drawable.ic_pause_circle,
+                                ),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                stringResource(
+                                    if (entry.suspended) R.string.action_resume else R.string.action_suspend,
+                                ),
+                            )
                         }
-                    }
-                    TextButton(onClick = onRemove, enabled = !isBusy) {
-                        Text(
-                            stringResource(R.string.action_remove),
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                        if (!isMounted) {
+                            FilledTonalButton(
+                                onClick = onMount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_mount))
+                            }
+                            OutlinedButton(
+                                onClick = onCheckFs,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_check_fs))
+                            }
+                            if (!entry.readOnly && managedRes?.readOnly != true) {
+                                OutlinedButton(
+                                    onClick = onFormatFs,
+                                    shapes = ButtonDefaults.shapes(),
+                                    enabled = !isBusy,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.action_format_fs),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onUnmount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_unmount))
+                            }
+                        }
+                        if (isMissing) {
+                            OutlinedButton(
+                                onClick = onForgetMissing,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_forget_missing))
+                            }
+                        }
+                        TextButton(
+                            onClick = onRemove,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(
+                                stringResource(R.string.action_remove),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -945,10 +1033,11 @@ private fun DmDeviceCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ManagedResourceCard(
     res: ManagedResourceEntry,
+    shape: Shape,
     isBusy: Boolean,
     onAttachLoop: () -> Unit,
     onDetachLoop: () -> Unit,
@@ -965,114 +1054,168 @@ private fun ManagedResourceCard(
     val isMissing = res.status.orEmpty().contains("missing", ignoreCase = true)
 
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = id,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                },
+                supportingContent = res.path?.takeIf { it.isNotBlank() }?.let { path ->
+                    {
+                        Text(
+                            text = path,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                },
+                trailingContent = {
+                    Text(
+                        text = FormatUtils.formatBytes(res.sizeBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                Text(
-                    text = id,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Text(
-                    text = FormatUtils.formatBytes(res.sizeBytes),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (kind.isNotBlank()) StatusPill(text = kind)
-                if (!res.status.isNullOrBlank()) StatusPill(text = res.status.orEmpty())
-                StatusPill(
-                    text = stringResource(
-                        if (res.readOnly) R.string.label_read_only else R.string.label_read_write,
-                    ),
-                )
-            }
-            if (!res.path.isNullOrBlank()) {
-                Text(
-                    text = res.path.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (isMounted) {
-                Text(
-                    text = "${stringResource(R.string.label_mount_path)}: ${res.mountPath}",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (kind == "image" || id.startsWith("image:")) {
-                    FilledTonalButton(onClick = onAttachLoop, enabled = !isBusy) {
-                        Text(stringResource(R.string.action_attach_loop))
-                    }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (kind.isNotBlank()) StatusPill(text = kind)
+                    if (!res.status.isNullOrBlank()) StatusPill(text = res.status.orEmpty())
+                    StatusPill(
+                        text = stringResource(
+                            if (res.readOnly) R.string.label_read_only else R.string.label_read_write,
+                        ),
+                    )
                 }
-                if (kind == "loop" || id.startsWith("loop:")) {
-                    if (!isMounted) {
-                        FilledTonalButton(onClick = onMount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_mount))
+                if (isMounted) {
+                    Text(
+                        text = "${stringResource(R.string.label_mount_path)}: ${res.mountPath}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (kind == "image" || id.startsWith("image:")) {
+                        FilledTonalButton(
+                            onClick = onAttachLoop,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(stringResource(R.string.action_attach_loop))
                         }
-                        OutlinedButton(onClick = onCheckFs, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_check_fs))
-                        }
-                        if (!res.readOnly) {
-                            OutlinedButton(onClick = onFormatFs, enabled = !isBusy) {
-                                Text(
-                                    stringResource(R.string.action_format_fs),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
+                    }
+                    if (kind == "loop" || id.startsWith("loop:")) {
+                        if (!isMounted) {
+                            FilledTonalButton(
+                                onClick = onMount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_mount))
+                            }
+                            OutlinedButton(
+                                onClick = onCheckFs,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_check_fs))
+                            }
+                            if (!res.readOnly) {
+                                OutlinedButton(
+                                    onClick = onFormatFs,
+                                    shapes = ButtonDefaults.shapes(),
+                                    enabled = !isBusy,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.action_format_fs),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onUnmount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_unmount))
                             }
                         }
-                    } else {
-                        OutlinedButton(onClick = onUnmount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_unmount))
+                        OutlinedButton(
+                            onClick = onDetachLoop,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(stringResource(R.string.action_detach_loop))
                         }
                     }
-                    OutlinedButton(onClick = onDetachLoop, enabled = !isBusy) {
-                        Text(stringResource(R.string.action_detach_loop))
-                    }
-                }
-                if (kind == "dm" || id.startsWith("dm:")) {
-                    if (!isMounted) {
-                        FilledTonalButton(onClick = onMount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_mount))
-                        }
-                        OutlinedButton(onClick = onCheckFs, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_check_fs))
-                        }
-                        if (!res.readOnly) {
-                            OutlinedButton(onClick = onFormatFs, enabled = !isBusy) {
-                                Text(
-                                    stringResource(R.string.action_format_fs),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
+                    if (kind == "dm" || id.startsWith("dm:")) {
+                        if (!isMounted) {
+                            FilledTonalButton(
+                                onClick = onMount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_mount))
+                            }
+                            OutlinedButton(
+                                onClick = onCheckFs,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_check_fs))
+                            }
+                            if (!res.readOnly) {
+                                OutlinedButton(
+                                    onClick = onFormatFs,
+                                    shapes = ButtonDefaults.shapes(),
+                                    enabled = !isBusy,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.action_format_fs),
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = onUnmount,
+                                shapes = ButtonDefaults.shapes(),
+                                enabled = !isBusy,
+                            ) {
+                                Text(stringResource(R.string.action_unmount))
                             }
                         }
-                    } else {
-                        OutlinedButton(onClick = onUnmount, enabled = !isBusy) {
-                            Text(stringResource(R.string.action_unmount))
+                        TextButton(
+                            onClick = onRemoveMapping,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error)
                         }
                     }
-                    TextButton(onClick = onRemoveMapping, enabled = !isBusy) {
-                        Text(stringResource(R.string.action_remove), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                if (isMissing) {
-                    OutlinedButton(onClick = onForgetMissing, enabled = !isBusy) {
-                        Text(stringResource(R.string.action_forget_missing))
+                    if (isMissing) {
+                        OutlinedButton(
+                            onClick = onForgetMissing,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(stringResource(R.string.action_forget_missing))
+                        }
                     }
                 }
             }
@@ -1080,80 +1223,94 @@ private fun ManagedResourceCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AssetCard(
     asset: AssetInfo,
+    shape: Shape,
     isBusy: Boolean,
     onAttachLoop: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceBright,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(bottom = 12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            ListItem(
+                headlineContent = {
                     Text(
                         text = asset.name.orEmpty().ifBlank { asset.id.orEmpty() },
-                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                },
+                supportingContent = {
                     Text(
                         text = asset.id.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                Text(
-                    text = FormatUtils.formatBytes(asset.sizeBytes),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusPill(
-                    text = stringResource(if (asset.isImage) R.string.mode_block else R.string.mode_magic),
-                )
-                if (!asset.status.isNullOrBlank()) {
-                    StatusPill(text = asset.status.orEmpty())
-                }
-                if (asset.createdMillis > 0L) {
-                    StatusPill(text = FormatUtils.formatTimestamp(asset.createdMillis))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (asset.isImage) {
-                    FilledTonalButton(onClick = onAttachLoop, enabled = !isBusy) {
-                        Text(stringResource(R.string.action_attach_loop))
+                },
+                trailingContent = {
+                    Text(
+                        text = FormatUtils.formatBytes(asset.sizeBytes),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusPill(
+                        text = stringResource(if (asset.isImage) R.string.mode_block else R.string.mode_magic),
+                    )
+                    if (!asset.status.isNullOrBlank()) {
+                        StatusPill(text = asset.status.orEmpty())
+                    }
+                    if (asset.createdMillis > 0L) {
+                        StatusPill(text = FormatUtils.formatTimestamp(asset.createdMillis))
                     }
                 }
-                TextButton(onClick = onDelete, enabled = !isBusy) {
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (asset.isImage) {
+                        FilledTonalButton(
+                            onClick = onAttachLoop,
+                            shapes = ButtonDefaults.shapes(),
+                            enabled = !isBusy,
+                        ) {
+                            Text(stringResource(R.string.action_attach_loop))
+                        }
+                    }
+                    TextButton(
+                        onClick = onDelete,
+                        shapes = ButtonDefaults.shapes(),
+                        enabled = !isBusy,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AvbInspectDialog(
     deviceOrId: String,
@@ -1175,10 +1332,12 @@ private fun AvbInspectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.avb_dialog_title)) },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
                 Text(deviceOrId, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
@@ -1188,36 +1347,61 @@ private fun AvbInspectDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(140.dp),
-                    ) { CircularProgressIndicator() }
+                    ) { ContainedLoadingIndicator() }
                     err != null -> Text(err!!, color = MaterialTheme.colorScheme.error)
                     info != null -> {
                         val avb = info!!
                         val yes = stringResource(R.string.label_yes)
                         val no = stringResource(R.string.label_no)
-                        AvbRow(stringResource(R.string.avb_footer_present), if (avb.hasAvbFooter) yes else no)
-                        AvbRow(stringResource(R.string.avb_hashtree_present), if (avb.hasHashtree) yes else no)
-                        if (avb.imageSize > 0L) {
-                            AvbRow(stringResource(R.string.avb_image_size), FormatUtils.formatBytes(avb.imageSize))
-                        }
-                        if (avb.hasHashtree) {
-                            AvbRow(
-                                stringResource(R.string.avb_tree_offset_size),
-                                "${avb.treeOffset} / ${FormatUtils.formatBytes(avb.treeSize)}",
-                            )
-                            AvbRow(
-                                stringResource(R.string.avb_block_sizes),
-                                "${avb.dataBlockSize} / ${avb.hashBlockSize}",
-                            )
-                            AvbRow(stringResource(R.string.avb_algorithm), avb.hashAlgorithm.orEmpty())
-                            AvbRow(stringResource(R.string.avb_root_digest), avb.rootDigest.orEmpty())
-                            if (!avb.salt.isNullOrBlank()) {
-                                AvbRow(stringResource(R.string.avb_salt), avb.salt.orEmpty())
+                        val rows = buildList {
+                            add(stringResource(R.string.avb_footer_present) to if (avb.hasAvbFooter) yes else no)
+                            add(stringResource(R.string.avb_hashtree_present) to if (avb.hasHashtree) yes else no)
+                            if (avb.imageSize > 0L) {
+                                add(stringResource(R.string.avb_image_size) to FormatUtils.formatBytes(avb.imageSize))
                             }
-                            if (avb.fecSize > 0L) {
-                                AvbRow(
-                                    stringResource(R.string.avb_fec),
-                                    "${avb.fecOffset} / ${avb.fecSize} / ${avb.fecNumRoots}",
+                            if (avb.hasHashtree) {
+                                add(
+                                    stringResource(R.string.avb_tree_offset_size) to
+                                        "${avb.treeOffset} / ${FormatUtils.formatBytes(avb.treeSize)}",
                                 )
+                                add(
+                                    stringResource(R.string.avb_block_sizes) to
+                                        "${avb.dataBlockSize} / ${avb.hashBlockSize}",
+                                )
+                                add(stringResource(R.string.avb_algorithm) to avb.hashAlgorithm.orEmpty())
+                                add(stringResource(R.string.avb_root_digest) to avb.rootDigest.orEmpty())
+                                if (!avb.salt.isNullOrBlank()) {
+                                    add(stringResource(R.string.avb_salt) to avb.salt.orEmpty())
+                                }
+                                if (avb.fecSize > 0L) {
+                                    add(
+                                        stringResource(R.string.avb_fec) to
+                                            "${avb.fecOffset} / ${avb.fecSize} / ${avb.fecNumRoots}",
+                                    )
+                                }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            rows.forEachIndexed { index, (label, value) ->
+                                Surface(
+                                    shape = groupedItemShape(index, rows.size, outer = 20.dp, inner = 4.dp),
+                                    color = MaterialTheme.colorScheme.surfaceBright,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    ListItem(
+                                        overlineContent = {
+                                            Text(label, color = MaterialTheme.colorScheme.primary)
+                                        },
+                                        headlineContent = {
+                                            Text(
+                                                value,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontFamily = FontFamily.Monospace,
+                                            )
+                                        },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                    )
+                                }
                             }
                         }
                         if (!avb.message.isNullOrBlank()) {
@@ -1233,27 +1417,26 @@ private fun AvbInspectDialog(
         },
         confirmButton = {
             if (info?.hasHashtree == true) {
-                FilledTonalButton(onClick = { onCreateAvbVerity(deviceOrId) }) {
+                Button(
+                    onClick = { onCreateAvbVerity(deviceOrId) },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
                     Text(stringResource(R.string.action_create_verity_avb))
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(R.string.action_close))
             }
         },
     )
 }
 
-@Composable
-private fun AvbRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        Text(value, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-    }
-}
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AttachLoopDialog(
     initialImage: String,
@@ -1269,6 +1452,8 @@ private fun AttachLoopDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_attach_loop_title)) },
         text = {
             Column(
@@ -1305,18 +1490,15 @@ private fun AttachLoopDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.field_read_only))
-                    Switch(checked = readOnly, onCheckedChange = { readOnly = it })
-                }
+                SwitchSettingListItem(
+                    headline = stringResource(R.string.field_read_only),
+                    checked = readOnly,
+                    onCheckedChange = { readOnly = it },
+                )
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 onClick = {
                     val off = offsetStr.trim().toLongOrNull()
                     val lim = limitStr.trim().toLongOrNull()
@@ -1326,14 +1508,19 @@ private fun AttachLoopDialog(
                         onConfirm(name.trim(), imageName.trim(), off, lim, readOnly)
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateLinearDialog(
     onDismiss: () -> Unit,
@@ -1348,6 +1535,8 @@ private fun CreateLinearDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_create_linear_title)) },
         text = {
             Column(
@@ -1384,18 +1573,15 @@ private fun CreateLinearDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.field_read_only))
-                    Switch(checked = readOnly, onCheckedChange = { readOnly = it })
-                }
+                SwitchSettingListItem(
+                    headline = stringResource(R.string.field_read_only),
+                    checked = readOnly,
+                    onCheckedChange = { readOnly = it },
+                )
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 onClick = {
                     val off = offsetStr.trim().toLongOrNull()
                     val sec = sectorsStr.trim().toLongOrNull()
@@ -1405,15 +1591,19 @@ private fun CreateLinearDialog(
                         onConfirm(name.trim(), device.trim(), off, sec, readOnly)
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateVerityAvbDialog(
     initialDevice: String,
@@ -1426,6 +1616,8 @@ private fun CreateVerityAvbDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_create_verity_avb_title)) },
         text = {
             Column(
@@ -1465,17 +1657,22 @@ private fun CreateVerityAvbDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 enabled = name.isNotBlank() && device.isNotBlank(),
                 onClick = { onConfirm(name.trim(), device.trim(), verityMode) },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateVerityManualDialog(
     onDismiss: () -> Unit,
@@ -1506,6 +1703,8 @@ private fun CreateVerityManualDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_create_verity_manual_title)) },
         text = {
             Column(
@@ -1593,7 +1792,7 @@ private fun CreateVerityManualDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 onClick = {
                     val dbs = dataBlockSize.trim().toIntOrNull()
                     val hbs = hashBlockSize.trim().toIntOrNull()
@@ -1618,15 +1817,19 @@ private fun CreateVerityManualDialog(
                         )
                     }
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CreateCryptDialog(
     onDismiss: () -> Unit,
@@ -1655,6 +1858,8 @@ private fun CreateCryptDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.dialog_create_crypt_title)) },
         text = {
             Column(
@@ -1694,17 +1899,34 @@ private fun CreateCryptDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = keyIsHex,
-                        onClick = { keyIsHex = true },
-                        label = { Text(stringResource(R.string.field_key_mode_hex)) },
-                    )
-                    FilterChip(
-                        selected = !keyIsHex,
-                        onClick = { keyIsHex = false },
-                        label = { Text(stringResource(R.string.field_key_mode_passphrase)) },
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TonalToggleButton(
+                        checked = keyIsHex,
+                        onCheckedChange = { if (it) keyIsHex = true },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            stringResource(R.string.field_key_mode_hex),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    TonalToggleButton(
+                        checked = !keyIsHex,
+                        onCheckedChange = { if (it) keyIsHex = false },
+                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            stringResource(R.string.field_key_mode_passphrase),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = keyInput,
@@ -1740,25 +1962,22 @@ private fun CreateCryptDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.field_read_only))
-                    Switch(checked = readOnly, onCheckedChange = { readOnly = it })
-                }
+                SwitchSettingListItem(
+                    headline = stringResource(R.string.field_read_only),
+                    checked = readOnly,
+                    onCheckedChange = { readOnly = it },
+                )
             }
         },
         confirmButton = {
-            FilledTonalButton(
+            Button(
                 onClick = {
                     val sec = sectorsStr.trim().toLongOrNull()
                     val off = offsetStr.trim().toLongOrNull()
                     val iv = ivOffsetStr.trim().toLongOrNull()
                     if (name.isBlank() || device.isBlank() || sec == null || off == null || iv == null) {
                         onInvalidNumber()
-                        return@FilledTonalButton
+                        return@Button
                     }
                     val keyBytes = if (keyIsHex) {
                         FormatUtils.hexToBytes(keyInput)
@@ -1767,14 +1986,18 @@ private fun CreateCryptDialog(
                     }
                     if (keyBytes == null) {
                         onInvalidHex()
-                        return@FilledTonalButton
+                        return@Button
                     }
                     onConfirm(name.trim(), device.trim(), cipher.trim(), keyBytes, sec, off, iv, readOnly)
                 },
+                shapes = ButtonDefaults.shapes(),
             ) { Text(stringResource(R.string.action_create)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

@@ -1025,7 +1025,26 @@ function build_kernel() {
         echo "Skipping kernel build"
         return
     fi
-    local lineage_version="lineage-$(_get_build_var_cached PRODUCT_VERSION_MAJOR).$(_get_build_var_cached PRODUCT_VERSION_MINOR)"
+    local lineage_version="${TARGET_KERNEL_MANIFEST_BRANCH}"
+    if [ -z "${lineage_version}" ]; then
+        lineage_version="$(_get_build_var_cached TARGET_KERNEL_MANIFEST_BRANCH)"
+    fi
+    if [ -z "${lineage_version}" ]; then
+        local prod_major prod_minor avium_major avium_minor
+        prod_major="$(_get_build_var_cached PRODUCT_VERSION_MAJOR)"
+        if [ -n "${prod_major}" ]; then
+            prod_minor="$(_get_build_var_cached PRODUCT_VERSION_MINOR)"
+            lineage_version="lineage-${prod_major}.${prod_minor:-0}"
+        else
+            avium_major="$(_get_build_var_cached AVIUM_MAJOR_VERSION)"
+            avium_minor="$(_get_build_var_cached AVIUM_MINOR_VERSION)"
+            if [[ "${avium_major}" =~ ^[0-9]+$ ]]; then
+                lineage_version="lineage-$((avium_major + 7)).${avium_minor:-0}"
+            else
+                lineage_version="lineage-24.2"
+            fi
+        fi
+    fi
     local target_kernel_device target_kernel_dir target_kernel_source KERNEL_BUILD_TOP
     target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)"
     target_kernel_dir="${ANDROID_BUILD_TOP}/$(_get_build_var_cached TARGET_KERNEL_DIR)"
@@ -1049,7 +1068,7 @@ function build_kernel() {
 
     pushd "${KERNEL_BUILD_TOP}" >/dev/null || return 1
     if [[ "${SKIP_KERNEL_SYNC}" != "true" && "${SKIP_KERNEL_SYNC}" != "1" ]]; then
-        echo "Syncing ${KERNEL_BUILD_TOP}"
+        echo "Syncing ${KERNEL_BUILD_TOP} (branch: ${lineage_version})"
         local target_kernel_manifest
         target_kernel_manifest=$(echo "android_kernel_${target_kernel_source}_manifest" | tr / _)
         local repo_init_args=("-b" "${lineage_version}")
@@ -1104,9 +1123,24 @@ function avium_adapt_dt() {
         -e 's|vendor/lineage/config/BoardConfigLineage\.mk|vendor/avium/config/BoardConfigAvium.mk|g' \
         -e 's|vendor/lineage/config/|vendor/avium/config/|g' \
         -e 's|vendor/lineage/build/|vendor/avium/build/|g' \
+        -e 's|vendor/lineage/sepolicy/common/sepolicy\.mk|vendor/avium/sepolicy/sepolicy.mk|g' \
+        -e 's|vendor/lineage/sepolicy/|vendor/avium/sepolicy/|g' \
         -e 's|device/lineage/sepolicy/common/sepolicy\.mk|vendor/avium/sepolicy/sepolicy.mk|g' \
         -e 's|device/lineage/sepolicy/qcom/sepolicy\.mk|vendor/avium/sepolicy/qcom/sepolicy.mk|g' {} +
     echo -e "${GREEN}Adapted Lineage device tree references in $dt to vendor/avium.${RESET}"
+
+    local excluded_matches
+    excluded_matches=$({ grep -rlE --exclude-dir=.git \
+        'lineageos\.platform|org\.lineageos\.aperture|org\.lineageos\.lineageparts|lineage-sdk' \
+        "$dt" 2>/dev/null || true; } | sort)
+    if [ -n "$excluded_matches" ]; then
+        echo -e "${YELLOW}Warning: Found references to excluded LineageOS targets in $dt (lineageos.platform, org.lineageos.aperture, org.lineageos.lineageparts, lineage-sdk):${RESET}"
+        local match_file
+        while IFS= read -r match_file; do
+            echo -e "${YELLOW}  - ${match_file}${RESET}"
+        done <<< "$excluded_matches"
+        echo -e "${YELLOW}Please review and adapt or remove these references manually.${RESET}"
+    fi
 }
 
 function merge_files() {

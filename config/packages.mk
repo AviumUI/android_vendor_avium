@@ -37,6 +37,7 @@ PRODUCT_PACKAGES += \
     MoonWidget \
     Via \
     AviumSetup \
+    AviumSetupWizard \
     AviumLockscreenEdit \
     AviumSystemUIEX \
     AviumPermission \

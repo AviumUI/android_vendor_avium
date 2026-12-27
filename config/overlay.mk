@@ -19,7 +19,8 @@
 PRODUCT_PACKAGES += \
     AviumNTPServerOverlay \
     AviumCaptiveServerOverlay \
-    AviumSettingsOverlay
+    AviumSettingsOverlay \
+    AviumBlackTheme
 
 PRODUCT_PACKAGE_OVERLAYS += \
     vendor/avium/overlay/common

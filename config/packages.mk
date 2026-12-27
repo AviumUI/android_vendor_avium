@@ -37,7 +37,6 @@ PRODUCT_PACKAGES += \
     MoonWidget \
     Via \
     AviumSetup \
-    AviumSetupWizard \
     AviumLockscreenEdit \
     AviumSystemUIEX \
     AviumPermission \
@@ -117,3 +116,9 @@ endif
 
 # Avium LOS HAL Shim APEX
 $(call inherit-product-if-exists, packages/modules/LosHalShim/loshalshim.mk)
+
+# Standalone Avium Setup Wizard (non-GMS builds only)
+ifneq ($(WITH_GMS), true)
+PRODUCT_PACKAGES += \
+    AviumSetupWizard
+endif

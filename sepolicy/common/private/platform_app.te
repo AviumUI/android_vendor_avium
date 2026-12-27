@@ -1,12 +1,10 @@
 allow platform_app_all sysfs_net:dir search;
 allow platform_app_all system_prop:property_service set;
 allow platform_app_all avium_metadata_file:dir { read write add_name remove_name search open };
-allow platform_app_all avium_metadata_file:file { read write open create getattr setattr unlink }; 
+allow platform_app_all avium_metadata_file:file { read write open create getattr setattr unlink };
 allow platform_app_all system_data_file:file { open read getattr };
 
-# Lineage HAL direct clients (LineageHardwareManager / PowerShare)
-hal_client_domain(platform_app, hal_lineage_livedisplay)
-hal_client_domain(platform_app, hal_lineage_powershare)
+# Lineage touch HAL client (livedisplay & powershare are already granted in device/lineage/sepolicy)
 hal_client_domain(platform_app, hal_lineage_touch)
 
 # Avium LOS HAL Shim Services (explicitly restricted to system_server/system_app/platform_app)

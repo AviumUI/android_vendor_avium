@@ -1,2 +1,2 @@
-# Custom version properties (standalone without device/lineage/sepolicy)
-system_public_prop(custom_version_prop)
+# Avium public read-only version and feature properties
+system_public_prop(avium_version_prop)

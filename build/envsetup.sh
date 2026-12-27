@@ -1123,10 +1123,7 @@ function avium_adapt_dt() {
         -e 's|vendor/lineage/config/BoardConfigLineage\.mk|vendor/avium/config/BoardConfigAvium.mk|g' \
         -e 's|vendor/lineage/config/|vendor/avium/config/|g' \
         -e 's|vendor/lineage/build/|vendor/avium/build/|g' \
-        -e 's|vendor/lineage/sepolicy/common/sepolicy\.mk|vendor/avium/sepolicy/sepolicy.mk|g' \
-        -e 's|vendor/lineage/sepolicy/|vendor/avium/sepolicy/|g' \
-        -e 's|device/lineage/sepolicy/common/sepolicy\.mk|vendor/avium/sepolicy/sepolicy.mk|g' \
-        -e 's|device/lineage/sepolicy/qcom/sepolicy\.mk|vendor/avium/sepolicy/qcom/sepolicy.mk|g' {} +
+        -e 's|vendor/lineage/sepolicy/|device/lineage/sepolicy/|g' {} +
     echo -e "${GREEN}Adapted Lineage device tree references in $dt to vendor/avium.${RESET}"
 
     local excluded_matches

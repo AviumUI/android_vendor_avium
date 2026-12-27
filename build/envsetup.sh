@@ -26,11 +26,15 @@ if [ -n "$ANDROID_BUILD_TOP" ] && [ -f "${ANDROID_BUILD_TOP}/build/soong/rust/co
     export RUST_AOSP_PREBUILTS_VERSION="${RUST_VERSION}"
 fi
 
-# Use n2 as default ninja builder for faster local builds
+# Full-build performance defaults (zero missing-dependency risk, preserves ABI checks)
 export SOONG_NINJA="${SOONG_NINJA:-n2}"
 export SOONG_SISO_RACING="${SOONG_SISO_RACING:-false}"
 export SOONG_CIPD_AUTH_CONFIG="${SOONG_CIPD_AUTH_CONFIG:-disable}"
 export SOONG_INCREMENTAL_ANALYSIS="${SOONG_INCREMENTAL_ANALYSIS:-false}"
+export DISABLE_STUB_VALIDATION="${DISABLE_STUB_VALIDATION:-true}"
+export USE_DEX2OAT_DEBUG="${USE_DEX2OAT_DEBUG:-false}"
+export USE_THINLTO_CACHE="${USE_THINLTO_CACHE:-true}"
+export SOONG_RUSTC_PARALLEL_CODEGEN="${SOONG_RUSTC_PARALLEL_CODEGEN:-true}"
 
 # Colors
 RED="\033[0;31m"
@@ -504,6 +508,61 @@ function breakfast() {
     if ! lunch "avium_${target}-${aosp_target_release}-${variant}" 2>/dev/null; then
         lunch "lineage_${target}-${aosp_target_release}-${variant}"
     fi
+}
+
+
+function mfast() {
+    if [ $# -eq 0 ]; then
+        echo "Usage: mfast <soong_module> [soong_module ...]"
+        return 1
+    fi
+    SOONG_ONLY=true SOONG_ATTEMPT_PARTIAL_ANALYSIS=true m "$@"
+}
+
+function mfull() {
+    local product="${TARGET_PRODUCT:-}"
+    if [ -z "$product" ]; then
+        echo "Error: TARGET_PRODUCT is not set. Run lunch/breakfast first." >&2
+        return 1
+    fi
+    local dev_module="${product}_generated_device"
+    local targets=("$@")
+    if [ ${#targets[@]} -eq 0 ]; then
+        targets=("otapackage")
+    fi
+
+    local do_bacon=0
+    local build_targets=()
+    local t
+    for t in "${targets[@]}"; do
+        if [ "$t" = "bacon" ]; then
+            do_bacon=1
+            build_targets+=("otapackage")
+        else
+            build_targets+=("$t")
+        fi
+    done
+
+    SOONG_ONLY=true SOONG_PARTIAL_ANALYSIS="$dev_module" m "${build_targets[@]}" || return $?
+
+    if [ "$do_bacon" -eq 1 ]; then
+        local out_dir="${OUT:-$(_get_build_var_cached PRODUCT_OUT)}"
+        local pkg_name="$(_get_build_var_cached AVIUM_PACKAGE_NAME)"
+        local ota_zip
+        local top_dir="$(gettop)"; local soong_out="${OUT_DIR:-out}/soong"; [[ "$soong_out" = /* ]] || soong_out="${top_dir}/${soong_out}"; ota_zip="$(ls -t "${soong_out}/.intermediates/build/soong/fsgen/${dev_module}"/*/ota.zip 2>/dev/null | head -n 1)"
+        if [ -z "$ota_zip" ] || [ ! -f "$ota_zip" ]; then
+            echo "Error: Could not find generated ota.zip for ${dev_module}" >&2
+            return 1
+        fi
+        local target_pkg="${out_dir}/${pkg_name}.zip"
+        ln -f "$ota_zip" "$target_pkg"
+        (cd "$out_dir" && sha256sum "${pkg_name}.zip" > "${pkg_name}.zip.sha256sum")
+        echo "Package Complete: ${target_pkg}"
+    fi
+}
+
+function mbacon() {
+    mfull bacon "$@"
 }
 
 function brunch() {

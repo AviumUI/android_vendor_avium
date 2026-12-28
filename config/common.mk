@@ -123,3 +123,6 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
 
 # Include AviumUI configuration
 $(call inherit-product, vendor/avium/config/avium.mk)
+
+# Installable GMS APEX stubs (non-GMS builds)
+$(call inherit-product, vendor/avium/config/gms_apex.mk)

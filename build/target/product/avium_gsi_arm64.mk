@@ -20,11 +20,21 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
 
 ifneq ($(TARGET_BUILD_VARIANT),user)
 WITH_ADB_INSECURE := true
-PRODUCT_SYSTEM_EXT_PROPERTIES += \
+# Place ADB and debuggable overrides in /product/etc/build.prop, which init loads
+# AFTER /vendor/build.prop and /odm/etc/build.prop, so stock user vendor props
+# cannot silence ADB on first boot.
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.adb.secure=0 \
+    ro.debuggable=1 \
     persist.sys.usb.config=adb
 endif
 
 include vendor/avium/build/target/product/avium_generic_target.mk
+
+# Relax privapp-permissions enforcement to log on GSI so stock vendor overlays
+# or cross-device mismatches do not crash-loop system_server before boot.
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.control_privapp_permissions=log
 
 PRODUCT_USE_DYNAMIC_PARTITION_SIZE := true
 
@@ -34,4 +44,3 @@ PRODUCT_NAME := avium_gsi_arm64
 PRODUCT_DEVICE := generic_arm64
 
 PRODUCT_ENFORCE_ARTIFACT_PATH_REQUIREMENTS :=
-PRODUCT_INSTALL_DEBUG_POLICY_TO_SYSTEM_EXT :=

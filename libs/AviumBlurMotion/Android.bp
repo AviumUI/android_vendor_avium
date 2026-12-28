@@ -34,8 +34,24 @@ android_library {
         "AviumBlurMotionCore",
         "androidx.compose.runtime_runtime",
         "androidx.compose.ui_ui",
+        "androidx.compose.ui_ui-geometry",
+        "androidx.compose.ui_ui-graphics",
+        "androidx.compose.ui_ui-unit",
         "kotlinx_coroutines",
         "kotlinx_coroutines_android",
+    ],
+    visibility: ["//visibility:public"],
+}
+
+android_library {
+    name: "AviumBlurMotionPlatform",
+    manifest: "platform/AndroidManifest.xml",
+    platform_apis: true,
+    min_sdk_version: "31",
+    srcs: ["platform/src/**/*.kt"],
+    static_libs: [
+        "AviumBlurMotionCore",
+        "androidx.annotation_annotation",
     ],
     visibility: ["//visibility:public"],
 }

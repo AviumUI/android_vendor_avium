@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "a5b0a628_aac28264",
+        "filename": "apex/gms/build_gms_apex.sh",
+        "patchSetId": 2
+      },
+      "lineNbr": 230,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-28T16:32:20Z",
+      "side": 1,
+      "message": "脚本中未定义 die 函数，此处传入非法 --fs-type 时会报 `die: command not found`。建议改为 echo \"ERROR: ...\" \u003e\u00262; exit 1 或补充 die 定义。",
+      "revId": "a66aa7233f5e9f6e1e9b01966ad11a4e18864be6",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "3d73c6fb_efb5e7a5",
+        "filename": "apex/gms/build_gms_apex.sh",
+        "patchSetId": 2
+      },
+      "lineNbr": 455,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-28T16:32:20Z",
+      "side": 1,
+      "message": "resolve_gms_file 在命令替换子 shell `$(...)` 中执行，其内部 `fail_check` 对全局变量 `FAILURES` 的自增会在子 shell 退出后完全丢失，且此处及下方 app/framework/permissions/sysconfig/default-permissions/RRO（第 474/491/510/531/547/565 行）均无 `else` 分支递增父 shell 的 `FAILURES`。结果缺失文件会被静默跳过，--dry-run 仍返回 0 并报告 PASSED，正常构建也会在未拦截 `FAILURES \u003e 0` 的情况下继续生成残缺的已签名 .apex。请在每个 `if` 后补充 `else FAILURES\u003d$((FAILURES + 1))`（并在进入 apexer 构建前检查 `FAILURES \u003e 0` 立即失败退出）。",
+      "revId": "a66aa7233f5e9f6e1e9b01966ad11a4e18864be6",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "8ecfce99_f2e0b4e7",
+        "filename": "apex/gms/org.avium.gms.pem",
+        "patchSetId": 2
+      },
+      "lineNbr": 1,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-28T16:32:20Z",
+      "side": 1,
+      "message": "安全风险：不应将用于签发可安装 GMS APEX 的正式 AVB 私钥（org.avium.gms.pem）与 APK 签名私钥（org.avium.gms.pk8）明文提交进仓库。该公钥已通过 prebuilt_etc（apex/gms/Android.bp）安装到 /product/etc/brand_new_apex/org.avium.gms.avbpubkey 且 config/gms_apex.mk 默认开启 apexd.config.brand_new_apex\u003dtrue，发布签名脚本不会自动替换 prebuilt_etc 公钥，私钥入库将允许任意拥有仓库访问权限者签发受信任的任意特权 APEX。请移出私钥并在构建/发布环境中通过外部密钥路径或安全密钥管理注入。",
+      "revId": "a66aa7233f5e9f6e1e9b01966ad11a4e18864be6",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}

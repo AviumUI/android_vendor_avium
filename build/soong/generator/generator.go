@@ -260,12 +260,15 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	dummyDep := android.PathForModuleGen(ctx, ".dummy_dep")
 
 	genDir := android.PathForModuleGen(ctx)
-	manifestPath := android.PathForModuleOut(ctx, "generator.sbox.textproto")
 
-	// Use a RuleBuilder to create a rule that runs the command inside an sbox sandbox.
-	rule := android.NewRuleBuilder(pctx, ctx).Sbox(genDir, manifestPath)
+	// lineage_generator commands emit unbounded header trees into $(genDir)
+	// tracked only by .dummy_dep. Running via Sbox(genDir, ...) wipes genDir
+	// and copies back only .dummy_dep, deleting all generated kernel headers.
+	rule := android.NewRuleBuilder(pctx, ctx).SandboxDisabled()
 
 	rule.Command().
+		Text("mkdir -p").Text(genDir.String()).
+		Text("&&").
 		Text(rawCommand).
 		ImplicitOutput(dummyDep).
 		Implicits(g.inputDeps).

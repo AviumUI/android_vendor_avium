@@ -1,0 +1,648 @@
+#!/usr/bin/env bash
+#
+# Copyright (C) 2026 The AviumUI Project
+# SPDX-License-Identifier: Apache-2.0
+#
+# Host packager for installable Avium GMS APEX modules:
+#   - org.avium.gms.core  (core GMS, Play Store, GSF, core configs & safe RROs)
+#   - org.avium.gms.apps  (Google Dialer/Messages/Contacts/Photos/Calendar/Clock/Calculator + RROs)
+#
+# Packages prebuilt APKs, permissions/sysconfig/default-permissions XMLs, shared
+# jars, and compiled RROs from vendor/pixel/gms into EROFS-compressed APEX
+# containers signed with vendor/avium/apex/gms/org.avium.gms.{pem,avbpubkey,pk8,x509.pem}.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEFAULT_AOSP_TOP="${ANDROID_BUILD_TOP:-/data/aosp17}"
+
+GMS_DIR="${DEFAULT_AOSP_TOP}/vendor/pixel/gms"
+OUT_DIR="${PWD}/out_gms_apex"
+VERSION_CODE=2
+PACKAGE_TARGET="all"
+TOOLS_DIR=""
+ANDROID_JAR=""
+FRAMEWORK_RES=""
+EROFS_COMPRESSOR="lz4hc,9"
+DRY_RUN=0
+
+KEY_PEM="${SCRIPT_DIR}/org.avium.gms.pem"
+KEY_PUB="${SCRIPT_DIR}/org.avium.gms.avbpubkey"
+CERT_PK8="${SCRIPT_DIR}/org.avium.gms.pk8"
+CERT_X509="${SCRIPT_DIR}/org.avium.gms.x509.pem"
+FILE_CONTEXTS="${SCRIPT_DIR}/file_contexts"
+
+usage() {
+    cat <<USAGE
+Usage: $(basename "$0") [OPTIONS]
+
+Build installable EROFS-compressed GMS APEX packages (org.avium.gms.core / org.avium.gms.apps).
+
+Options:
+  --gms-dir PATH           Path to vendor/pixel/gms (default: ${GMS_DIR})
+  --out-dir PATH           Output directory for .apex and .sha256sum (default: ${OUT_DIR})
+  --version-code N         APEX versionCode (default: ${VERSION_CODE}, must be > 1 to update stub)
+  --package TARGET         Which APEX to build: core | apps | all (default: ${PACKAGE_TARGET})
+  --tools-dir PATH         Host tool bin dir containing apexer/avbtool/mkfs.erofs/aapt2/apksigner
+  --android-jar PATH       Path to public android.jar for apexer
+  --framework-res PATH     Path to framework-res package-export.apk for RRO compilation
+  --erofs-compressor SPEC  mkfs.erofs compressor spec (default: ${EROFS_COMPRESSOR})
+  --dry-run                Verify all inputs, keys, and tools without building .apex outputs
+  --verify-inputs          Alias for --dry-run
+  -h, --help               Show this help message
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --gms-dir)
+            GMS_DIR="$2"; shift 2 ;;
+        --out-dir)
+            OUT_DIR="$2"; shift 2 ;;
+        --version-code)
+            VERSION_CODE="$2"; shift 2 ;;
+        --package)
+            PACKAGE_TARGET="$2"; shift 2 ;;
+        --tools-dir)
+            TOOLS_DIR="$2"; shift 2 ;;
+        --android-jar)
+            ANDROID_JAR="$2"; shift 2 ;;
+        --framework-res)
+            FRAMEWORK_RES="$2"; shift 2 ;;
+        --erofs-compressor)
+            EROFS_COMPRESSOR="$2"; shift 2 ;;
+        --dry-run|--verify-inputs)
+            DRY_RUN=1; shift ;;
+        -h|--help)
+            usage; exit 0 ;;
+        *)
+            echo "ERROR: Unknown argument: $1" >&2
+            usage >&2
+            exit 1 ;;
+    esac
+done
+
+if ! [[ "${VERSION_CODE}" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 1 )); then
+    echo "ERROR: --version-code must be a positive integer (got: ${VERSION_CODE})" >&2
+    exit 1
+fi
+
+case "${PACKAGE_TARGET}" in
+    core|apps|all) ;;
+    *)
+        echo "ERROR: --package must be one of core, apps, all (got: ${PACKAGE_TARGET})" >&2
+        exit 1 ;;
+esac
+
+# Infer AOSP top from --gms-dir when possible (e.g., <top>/vendor/pixel/gms)
+AOSP_TOP="${DEFAULT_AOSP_TOP}"
+if [[ -d "${GMS_DIR}/../../.." && -d "${GMS_DIR}/../../../prebuilts/sdk" ]]; then
+    AOSP_TOP="$(cd "${GMS_DIR}/../../.." && pwd)"
+fi
+
+if [[ -z "${TOOLS_DIR}" ]]; then
+    if [[ -n "${ANDROID_HOST_OUT:-}" && -d "${ANDROID_HOST_OUT}/bin" ]]; then
+        TOOLS_DIR="${ANDROID_HOST_OUT}/bin"
+    else
+        TOOLS_DIR="${AOSP_TOP}/out/host/linux-x86/bin"
+    fi
+fi
+
+if [[ -z "${ANDROID_JAR}" ]]; then
+    for cand in \
+        "${AOSP_TOP}/prebuilts/sdk/current/public/android.jar" \
+        "${AOSP_TOP}/prebuilts/sdk/35/public/android.jar"; do
+        if [[ -f "${cand}" ]]; then
+            ANDROID_JAR="${cand}"
+            break
+        fi
+    done
+fi
+
+if [[ -z "${FRAMEWORK_RES}" ]]; then
+    for cand in \
+        "${AOSP_TOP}/out/target/common/obj/APPS/framework-res_intermediates/package-export.apk" \
+        "${ANDROID_JAR}"; do
+        if [[ -n "${cand}" && -f "${cand}" ]]; then
+            FRAMEWORK_RES="${cand}"
+            break
+        fi
+    done
+fi
+
+FAILURES=0
+TMP_WORK_DIRS=()
+
+cleanup_work_dirs() {
+    local d
+    for d in "${TMP_WORK_DIRS[@]:-}"; do
+        if [[ -n "${d}" && -d "${d}" ]]; then
+            rm -rf "${d}"
+        fi
+    done
+}
+trap cleanup_work_dirs EXIT
+
+log() {
+    echo "[build_gms_apex] $*"
+}
+
+fail_check() {
+    echo "ERROR: $*" >&2
+    FAILURES=$((FAILURES + 1))
+}
+
+require_file() {
+    local path="$1"
+    local label="$2"
+    if [[ ! -f "${path}" ]]; then
+        fail_check "Missing ${label}: ${path}"
+        return 1
+    fi
+    return 0
+}
+
+require_dir() {
+    local path="$1"
+    local label="$2"
+    if [[ ! -d "${path}" ]]; then
+        fail_check "Missing ${label}: ${path}"
+        return 1
+    fi
+    return 0
+}
+
+# Resolve a relative path or glob pattern under GMS_DIR into exactly one file.
+resolve_gms_file() {
+    local pattern="$1"
+    local matches=()
+    while IFS= read -r -d '' m; do
+        matches+=("$m")
+    done < <(compgen -G "${GMS_DIR}/${pattern}" | tr '\n' '\0' || true)
+
+    if (( ${#matches[@]} == 0 )); then
+        fail_check "Missing GMS file matching: ${GMS_DIR}/${pattern}"
+        return 1
+    elif (( ${#matches[@]} > 1 )); then
+        fail_check "Ambiguous GMS file pattern (${#matches[@]} matches): ${GMS_DIR}/${pattern}"
+        return 1
+    fi
+    printf '%s\n' "${matches[0]}"
+}
+
+resolve_gms_rro_dir() {
+    local rel="$1"
+    local full="${GMS_DIR}/${rel}"
+    if [[ ! -d "${full}" ]]; then
+        fail_check "Missing RRO directory: ${full}"
+        return 1
+    fi
+    if [[ ! -f "${full}/AndroidManifest.xml" ]]; then
+        fail_check "Missing AndroidManifest.xml in RRO: ${full}"
+        return 1
+    fi
+    if [[ ! -d "${full}/res" ]]; then
+        fail_check "Missing res/ directory in RRO: ${full}"
+        return 1
+    fi
+    printf '%s\n' "${full}"
+}
+
+check_keys_and_tools() {
+    log "Checking signing keys, file_contexts, and host tools..."
+    require_file "${KEY_PEM}" "AVB private key" || true
+    require_file "${KEY_PUB}" "AVB public key" || true
+    require_file "${CERT_PK8}" "APK signing PK8 key" || true
+    require_file "${CERT_X509}" "APK signing X509 cert" || true
+    require_file "${FILE_CONTEXTS}" "APEX file_contexts" || true
+    require_dir "${GMS_DIR}" "vendor/pixel/gms directory" || true
+
+    local required_tools=(apexer avbtool conv_apex_manifest mkfs.erofs aapt2 sefcontext_compile)
+    for t in "${required_tools[@]}"; do
+        if [[ ! -x "${TOOLS_DIR}/${t}" ]]; then
+            fail_check "Missing executable host tool: ${TOOLS_DIR}/${t}"
+        fi
+    done
+
+    if [[ ! -x "${TOOLS_DIR}/apksigner" && ! -x "${TOOLS_DIR}/signapk" ]]; then
+        fail_check "Missing executable apksigner or signapk in ${TOOLS_DIR}"
+    fi
+
+    if [[ -z "${ANDROID_JAR}" || ! -f "${ANDROID_JAR}" ]]; then
+        fail_check "Missing android.jar (searched under ${AOSP_TOP}/prebuilts/sdk)"
+    fi
+    if [[ -z "${FRAMEWORK_RES}" || ! -f "${FRAMEWORK_RES}" ]]; then
+        fail_check "Missing framework-res / android.jar for RRO compilation"
+    fi
+}
+
+sign_apk_or_apex() {
+    local input_file="$1"
+    local output_file="$2"
+    if [[ -x "${TOOLS_DIR}/apksigner" ]]; then
+        "${TOOLS_DIR}/apksigner" sign \
+            --key "${CERT_PK8}" \
+            --cert "${CERT_X509}" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${output_file}" \
+            "${input_file}"
+    else
+        "${TOOLS_DIR}/signapk" "${CERT_X509}" "${CERT_PK8}" "${input_file}" "${output_file}"
+    fi
+}
+
+compile_rro_apk() {
+    local rro_src_dir="$1"
+    local rro_name="$2"
+    local out_apk="$3"
+    local work_dir="$4"
+
+    local rro_tmp="${work_dir}/rro_${rro_name}"
+    mkdir -p "${rro_tmp}"
+
+    "${TOOLS_DIR}/aapt2" compile \
+        --dir "${rro_src_dir}/res" \
+        -o "${rro_tmp}/res.zip"
+
+    "${TOOLS_DIR}/aapt2" link \
+        --manifest "${rro_src_dir}/AndroidManifest.xml" \
+        -I "${FRAMEWORK_RES}" \
+        -o "${rro_tmp}/${rro_name}.unsigned.apk" \
+        "${rro_tmp}/res.zip" \
+        --min-sdk-version 35 \
+        --target-sdk-version 35 \
+        --auto-add-overlay \
+        --warn-manifest-validation
+
+    mkdir -p "$(dirname "${out_apk}")"
+    sign_apk_or_apex "${rro_tmp}/${rro_name}.unsigned.apk" "${out_apk}"
+}
+
+generate_canned_fs_config() {
+    local staging_dir="$1"
+    local cfg_out="$2"
+
+    {
+        echo "/ 1000 1000 0755"
+        echo "/apex_manifest.pb 1000 1000 0644"
+        (
+            cd "${staging_dir}"
+            find . -mindepth 1 -type d | LC_ALL=C sort | while IFS= read -r d; do
+                printf '/%s 0 2000 0755\n' "${d#./}"
+            done
+            find . -mindepth 1 -type f | LC_ALL=C sort | while IFS= read -r f; do
+                printf '/%s 1000 1000 0644\n' "${f#./}"
+            done
+        )
+    } > "${cfg_out}"
+}
+
+# ==============================================================================
+# Package definitions (verified against vendor/pixel/gms)
+# Format for APK arrays:  "<staged_app_dir>|<relative_pattern_under_GMS_DIR>"
+# ==============================================================================
+
+CORE_PRIV_APPS=(
+    "PrebuiltGmsCoreVic|common/proprietary/product/priv-app/PrebuiltGmsCoreVic/PrebuiltGmsCoreVic.apk"
+    "Phonesky|common/proprietary/product/priv-app/Phonesky/Phonesky.apk"
+    "GoogleServicesFramework|common/proprietary/system_ext/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk"
+    "GoogleExtServices|common/proprietary/system/priv-app/GoogleExtServices/GoogleExtServices.apk"
+    "ConfigUpdater|common/proprietary/product/priv-app/ConfigUpdater/ConfigUpdater.apk"
+    "PartnerSetupPrebuilt|common/proprietary/product/priv-app/PartnerSetupPrebuilt/PartnerSetupPrebuilt.apk"
+    "GoogleRestorePrebuilt|common/proprietary/product/priv-app/GoogleRestorePrebuilt*/GoogleRestorePrebuilt*.apk"
+    "AndroidPlatformServices|common/proprietary/product/priv-app/PrebuiltGmsCore/m/independent/AndroidPlatformServices/AndroidPlatformServices.apk"
+    "TurboPrebuilt|common/proprietary/product/priv-app/TurboPrebuilt/TurboPrebuilt.apk"
+    "TurboAdapter|common/proprietary/system_ext/priv-app/TurboAdapter/TurboAdapter.apk"
+    "WellbeingPrebuilt|common/proprietary/product/priv-app/WellbeingPrebuilt/WellbeingPrebuilt.apk"
+    "SettingsIntelligenceGooglePrebuilt|common/proprietary/product/priv-app/SettingsIntelligenceGooglePrebuilt/SettingsIntelligenceGooglePrebuilt.apk"
+    "DocumentsUIGoogle|common/proprietary/system/priv-app/DocumentsUIGoogle/DocumentsUIGoogle.apk"
+)
+
+CORE_APPS=(
+    "GoogleExtShared|common/proprietary/system/app/GoogleExtShared/GoogleExtShared.apk"
+    "ModuleMetadataGoogle|common/proprietary/product/app/ModuleMetadataGoogle/ModuleMetadataGoogle.apk"
+    "Flipendo|common/proprietary/system_ext/app/Flipendo/Flipendo.apk"
+)
+
+CORE_PERMISSIONS=(
+    "common/proprietary/product/etc/permissions/privapp-permissions-google-p.xml"
+    "common/proprietary/product/etc/permissions/privapp_allowlist_com.google.android.gmssystem.xml"
+    "common/proprietary/product/etc/permissions/split-permissions-google.xml"
+    "common/proprietary/system/etc/permissions/privapp-permissions-google.xml"
+    "common/proprietary/system/etc/permissions/privapp_allowlist_com.google.android.ext.services.xml"
+    "common/proprietary/system_ext/etc/permissions/privapp-permissions-google-se.xml"
+)
+
+CORE_SYSCONFIG=(
+    "common/proprietary/product/etc/sysconfig/google.xml"
+    "common/proprietary/product/etc/sysconfig/google_build.xml"
+    "common/proprietary/product/etc/sysconfig/google-hiddenapi-package-whitelist.xml"
+    "common/proprietary/product/etc/sysconfig/google-initial-package-stopped-states.xml"
+    "common/proprietary/product/etc/sysconfig/google-install-constraints-package-allowlist.xml"
+    "common/proprietary/product/etc/sysconfig/google-staged-installer-whitelist.xml"
+    "common/proprietary/product/etc/sysconfig/nexus.xml"
+    "common/proprietary/product/etc/sysconfig/preinstalled_packages_com.google.android.gmssystem.xml"
+    "common/proprietary/product/etc/sysconfig/preinstalled-packages-merged-product.xml"
+    "common/proprietary/product/etc/sysconfig/game_service.xml"
+)
+
+CORE_DEFAULT_PERMS=(
+    "common/proprietary/product/etc/default-permissions/default-permissions.xml"
+)
+
+# Non-conflicting core RROs (explicitly excluding GoogleConfigOverlay_GMS,
+# TelecomOverlay_GMS, and TeleServiceOverlay_GMS which override default
+# dialer/SMS/contacts components and belong in org.avium.gms.apps).
+CORE_RROS=(
+    "ContactsProviderOverlay_GMS|common/proprietary/product/overlay/ContactsProviderOverlay_GMS"
+    "framework-resOverlay_GMS|common/proprietary/product/overlay/framework-resOverlay_GMS"
+    "PixelConfigOverlayCommon_GMS|common/proprietary/product/overlay/PixelConfigOverlayCommon_GMS"
+    "PixelDocumentsUIGoogleOverlay_GMS|common/proprietary/product/overlay/PixelDocumentsUIGoogleOverlay_GMS"
+    "SettingsOverlay_GMS|common/proprietary/product/overlay/SettingsOverlay_GMS"
+    "SettingsProviderOverlay_GMS|common/proprietary/product/overlay/SettingsProviderOverlay_GMS"
+    "GoogleSettingsOverlay|rro_overlay/GoogleSettingsOverlay"
+)
+
+APPS_PRIV_APPS=(
+    "GoogleDialer|common/proprietary/product/priv-app/GoogleDialer/GoogleDialer.apk"
+    "PrebuiltBugle|common/proprietary/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk"
+    "PrebuiltDeskClockGoogle|common/proprietary/product/priv-app/PrebuiltDeskClockGoogle*/PrebuiltDeskClockGoogle*.apk"
+)
+
+APPS_APPS=(
+    "GoogleContacts|common/proprietary/product/app/GoogleContacts/GoogleContacts.apk"
+    "Photos|common/proprietary/product/app/Photos/Photos.apk"
+    "CalendarGooglePrebuilt|common/proprietary/product/app/CalendarGooglePrebuilt/CalendarGooglePrebuilt.apk"
+    "CalculatorGooglePrebuilt|common/proprietary/product/app/CalculatorGooglePrebuilt*/CalculatorGooglePrebuilt*.apk"
+)
+
+APPS_FRAMEWORK=(
+    "common/proprietary/product/framework/com.google.android.dialer.support.jar"
+)
+
+APPS_PERMISSIONS=(
+    "common/proprietary/product/etc/permissions/com.google.android.dialer.support.xml"
+)
+
+APPS_RROS=(
+    "GoogleConfigOverlay_GMS|common/proprietary/product/overlay/GoogleConfigOverlay_GMS"
+    "TelecomOverlay_GMS|common/proprietary/product/overlay/TelecomOverlay_GMS"
+    "TeleServiceOverlay_GMS|common/proprietary/product/overlay/TeleServiceOverlay_GMS"
+)
+
+build_or_verify_apex() {
+    local pkg_key="$1" # core or apps
+    local apex_name="org.avium.gms.${pkg_key}"
+
+    local -n priv_apps_ref
+    local -n apps_ref
+    local -n perms_ref
+    local -n rros_ref
+    local -a sysconfig_arr=()
+    local -a defperms_arr=()
+    local -a framework_arr=()
+
+    if [[ "${pkg_key}" == "core" ]]; then
+        priv_apps_ref=CORE_PRIV_APPS
+        apps_ref=CORE_APPS
+        perms_ref=CORE_PERMISSIONS
+        rros_ref=CORE_RROS
+        sysconfig_arr=("${CORE_SYSCONFIG[@]}")
+        defperms_arr=("${CORE_DEFAULT_PERMS[@]}")
+    else
+        priv_apps_ref=APPS_PRIV_APPS
+        apps_ref=APPS_APPS
+        perms_ref=APPS_PERMISSIONS
+        rros_ref=APPS_RROS
+        framework_arr=("${APPS_FRAMEWORK[@]}")
+    fi
+
+    log "=== ${apex_name} (versionCode=${VERSION_CODE}) ==="
+
+    local work_dir=""
+    local staging_dir=""
+    if (( DRY_RUN == 0 )); then
+        work_dir="$(mktemp -d "${TMPDIR:-/tmp}/gms_apex_${pkg_key}.XXXXXX")"
+        TMP_WORK_DIRS+=("${work_dir}")
+        staging_dir="${work_dir}/payload"
+        mkdir -p "${staging_dir}"
+    fi
+
+    local total_bytes=0
+    local apk_count=0
+    local xml_count=0
+    local rro_count=0
+    local jar_count=0
+
+    # Stage priv-app APKs
+    for entry in "${priv_apps_ref[@]}"; do
+        local name="${entry%%|*}"
+        local pattern="${entry#*|}"
+        local src
+        if src="$(resolve_gms_file "${pattern}")"; then
+            local sz
+            sz="$(stat -c '%s' "${src}")"
+            total_bytes=$((total_bytes + sz))
+            apk_count=$((apk_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] priv-app/%s/%s.apk <- %s (%d bytes)\n' "${name}" "${name}" "${src}" "${sz}"
+            else
+                mkdir -p "${staging_dir}/priv-app/${name}"
+                cp -f "${src}" "${staging_dir}/priv-app/${name}/${name}.apk"
+            fi
+        fi
+    done
+
+    # Stage app APKs
+    for entry in "${apps_ref[@]}"; do
+        local name="${entry%%|*}"
+        local pattern="${entry#*|}"
+        local src
+        if src="$(resolve_gms_file "${pattern}")"; then
+            local sz
+            sz="$(stat -c '%s' "${src}")"
+            total_bytes=$((total_bytes + sz))
+            apk_count=$((apk_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] app/%s/%s.apk <- %s (%d bytes)\n' "${name}" "${name}" "${src}" "${sz}"
+            else
+                mkdir -p "${staging_dir}/app/${name}"
+                cp -f "${src}" "${staging_dir}/app/${name}/${name}.apk"
+            fi
+        fi
+    done
+
+    # Stage framework jars
+    for rel in "${framework_arr[@]}"; do
+        local src
+        if src="$(resolve_gms_file "${rel}")"; then
+            local bn
+            bn="$(basename "${src}")"
+            local sz
+            sz="$(stat -c '%s' "${src}")"
+            total_bytes=$((total_bytes + sz))
+            jar_count=$((jar_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] framework/%s <- %s (%d bytes)\n' "${bn}" "${src}" "${sz}"
+            else
+                mkdir -p "${staging_dir}/framework"
+                cp -f "${src}" "${staging_dir}/framework/${bn}"
+            fi
+        fi
+    done
+
+    # Stage etc/permissions XMLs
+    for rel in "${perms_ref[@]}"; do
+        local src
+        if src="$(resolve_gms_file "${rel}")"; then
+            local bn
+            bn="$(basename "${src}")"
+            xml_count=$((xml_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] etc/permissions/%s <- %s\n' "${bn}" "${src}"
+            else
+                mkdir -p "${staging_dir}/etc/permissions"
+                if [[ "${bn}" == "com.google.android.dialer.support.xml" ]]; then
+                    sed "s|/product/framework/com.google.android.dialer.support.jar|/apex/${apex_name}/framework/com.google.android.dialer.support.jar|g" \
+                        "${src}" > "${staging_dir}/etc/permissions/${bn}"
+                else
+                    cp -f "${src}" "${staging_dir}/etc/permissions/${bn}"
+                fi
+            fi
+        fi
+    done
+
+    # Stage etc/sysconfig XMLs
+    for rel in "${sysconfig_arr[@]}"; do
+        local src
+        if src="$(resolve_gms_file "${rel}")"; then
+            local bn
+            bn="$(basename "${src}")"
+            xml_count=$((xml_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] etc/sysconfig/%s <- %s\n' "${bn}" "${src}"
+            else
+                mkdir -p "${staging_dir}/etc/sysconfig"
+                cp -f "${src}" "${staging_dir}/etc/sysconfig/${bn}"
+            fi
+        fi
+    done
+
+    # Stage etc/default-permissions XMLs
+    for rel in "${defperms_arr[@]}"; do
+        local src
+        if src="$(resolve_gms_file "${rel}")"; then
+            local bn
+            bn="$(basename "${src}")"
+            xml_count=$((xml_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] etc/default-permissions/%s <- %s\n' "${bn}" "${src}"
+            else
+                mkdir -p "${staging_dir}/etc/default-permissions"
+                cp -f "${src}" "${staging_dir}/etc/default-permissions/${bn}"
+            fi
+        fi
+    done
+
+    # Stage / compile RROs
+    for entry in "${rros_ref[@]}"; do
+        local rro_name="${entry%%|*}"
+        local rel="${entry#*|}"
+        local src_dir
+        if src_dir="$(resolve_gms_rro_dir "${rel}")"; then
+            rro_count=$((rro_count + 1))
+            if (( DRY_RUN == 1 )); then
+                printf '  [OK] overlay/%s/%s.apk <- RRO source %s\n' "${rro_name}" "${rro_name}" "${src_dir}"
+            else
+                log "Compiling RRO ${rro_name}..."
+                compile_rro_apk "${src_dir}" "${rro_name}" \
+                    "${staging_dir}/overlay/${rro_name}/${rro_name}.apk" \
+                    "${work_dir}"
+            fi
+        fi
+    done
+
+    local total_mb
+    total_mb="$(awk -v b="${total_bytes}" 'BEGIN { printf "%.2f", b / 1048576.0 }')"
+    log "Summary for ${apex_name}: ${apk_count} APKs, ${jar_count} JARs, ${xml_count} XMLs, ${rro_count} RROs (raw APK/JAR payload ~${total_mb} MiB)"
+
+    if (( DRY_RUN == 1 )); then
+        return 0
+    fi
+
+    # Create manifest json + protobuf
+    local manifest_json="${work_dir}/apex_manifest.json"
+    local manifest_pb="${work_dir}/apex_manifest.pb"
+    cat > "${manifest_json}" <<MANIFEST
+{
+    "name": "${apex_name}",
+    "version": ${VERSION_CODE}
+}
+MANIFEST
+    "${TOOLS_DIR}/conv_apex_manifest" proto "${manifest_json}" -o "${manifest_pb}"
+
+    # Create canned_fs_config
+    local canned_cfg="${work_dir}/canned_fs_config"
+    generate_canned_fs_config "${staging_dir}" "${canned_cfg}"
+
+    # Build unsigned EROFS APEX with apexer
+    local unsigned_apex="${work_dir}/${apex_name}.unsigned.apex"
+    log "Running apexer (EROFS ${EROFS_COMPRESSOR}) for ${apex_name}..."
+    APEXER_TOOL_PATH="${TOOLS_DIR}" "${TOOLS_DIR}/apexer" \
+        --force \
+        --manifest "${manifest_pb}" \
+        --file_contexts "${FILE_CONTEXTS}" \
+        --canned_fs_config "${canned_cfg}" \
+        --payload_type image \
+        --payload_fs_type erofs \
+        --erofs_compressor "${EROFS_COMPRESSOR}" \
+        --key "${KEY_PEM}" \
+        --pubkey "${KEY_PUB}" \
+        --android_jar_path "${ANDROID_JAR}" \
+        --min_sdk_version 35 \
+        --target_sdk_version 35 \
+        --apexer_tool_path "${TOOLS_DIR}" \
+        "${staging_dir}" \
+        "${unsigned_apex}"
+
+    # Sign outer APEX container
+    mkdir -p "${OUT_DIR}"
+    local final_apex="${OUT_DIR}/${apex_name}.apex"
+    log "Signing ${final_apex}..."
+    sign_apk_or_apex "${unsigned_apex}" "${final_apex}"
+
+    (
+        cd "${OUT_DIR}"
+        sha256sum "${apex_name}.apex" > "${apex_name}.apex.sha256sum"
+    )
+    local out_size
+    out_size="$(stat -c '%s' "${final_apex}")"
+    log "Built ${final_apex} (${out_size} bytes)"
+    log "SHA-256: $(cat "${OUT_DIR}/${apex_name}.apex.sha256sum")"
+}
+
+main() {
+    check_keys_and_tools
+
+    if [[ "${PACKAGE_TARGET}" == "core" || "${PACKAGE_TARGET}" == "all" ]]; then
+        build_or_verify_apex "core"
+    fi
+    if [[ "${PACKAGE_TARGET}" == "apps" || "${PACKAGE_TARGET}" == "all" ]]; then
+        build_or_verify_apex "apps"
+    fi
+
+    if (( FAILURES > 0 )); then
+        echo "ERROR: ${FAILURES} verification failure(s) encountered." >&2
+        exit 1
+    fi
+
+    if (( DRY_RUN == 1 )); then
+        log "DRY-RUN PASSED: All inputs, keys, and host tools verified cleanly!"
+    else
+        log "DONE: All requested APEX packages built under ${OUT_DIR}"
+    fi
+}
+
+main "$@"

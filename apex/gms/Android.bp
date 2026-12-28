@@ -1,0 +1,51 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+apex_key {
+    name: "org.avium.gms.key",
+    public_key: "org.avium.gms.avbpubkey",
+    private_key: "org.avium.gms.pem",
+}
+
+android_app_certificate {
+    name: "org.avium.gms.certificate",
+    certificate: "org.avium.gms",
+}
+
+prebuilt_etc {
+    name: "org.avium.gms.brand_new_apex_pubkey",
+    src: "org.avium.gms.avbpubkey",
+    filename: "org.avium.gms.avbpubkey",
+    sub_dir: "brand_new_apex",
+    product_specific: true,
+}
+
+apex {
+    name: "org.avium.gms.core",
+    manifest: "core/apex_manifest.json",
+    file_contexts: "file_contexts",
+    key: "org.avium.gms.key",
+    certificate: ":org.avium.gms.certificate",
+    updatable: true,
+    min_sdk_version: "35",
+    product_specific: true,
+    payload_fs_type: "erofs",
+    compressible: false,
+}
+
+apex {
+    name: "org.avium.gms.apps",
+    manifest: "apps/apex_manifest.json",
+    file_contexts: "file_contexts",
+    key: "org.avium.gms.key",
+    certificate: ":org.avium.gms.certificate",
+    updatable: true,
+    min_sdk_version: "35",
+    product_specific: true,
+    payload_fs_type: "erofs",
+    compressible: false,
+}

@@ -1,0 +1,56 @@
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+// Signing keys (org.avium.gms.key and org.avium.gms.certificate) MUST live in an
+// out-of-tree private keys directory (e.g. vendor/avium-priv/keys/gms_apex),
+// never committed to this public repository. Enable these stub APEXes by setting
+// AVIUM_GMS_APEX_KEYS_DIR (see config/gms_apex.mk).
+soong_config_module_type {
+    name: "avium_gms_stub_apex",
+    module_type: "apex",
+    config_namespace: "avium_gms_apex",
+    bool_variables: ["enabled"],
+    properties: ["enabled"],
+}
+
+avium_gms_stub_apex {
+    name: "org.avium.gms.core",
+    enabled: false,
+    soong_config_variables: {
+        enabled: {
+            enabled: true,
+        },
+    },
+    manifest: "core/apex_manifest.json",
+    file_contexts: "file_contexts",
+    key: "org.avium.gms.key",
+    certificate: ":org.avium.gms.certificate",
+    updatable: true,
+    min_sdk_version: "35",
+    product_specific: true,
+    payload_fs_type: "ext4",
+    compressible: false,
+}
+
+avium_gms_stub_apex {
+    name: "org.avium.gms.apps",
+    enabled: false,
+    soong_config_variables: {
+        enabled: {
+            enabled: true,
+        },
+    },
+    manifest: "apps/apex_manifest.json",
+    file_contexts: "file_contexts",
+    key: "org.avium.gms.key",
+    certificate: ":org.avium.gms.certificate",
+    updatable: true,
+    min_sdk_version: "35",
+    product_specific: true,
+    payload_fs_type: "ext4",
+    compressible: false,
+}

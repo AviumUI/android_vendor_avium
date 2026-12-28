@@ -260,13 +260,15 @@ func (g *Module) GenerateAndroidBuildActions(ctx android.ModuleContext) {
 	dummyDep := android.PathForModuleGen(ctx, ".dummy_dep")
 
 	genDir := android.PathForModuleGen(ctx)
+
 	manifestPath := android.PathForModuleOut(ctx, "generator.sbox.textproto")
 
 	// Use a RuleBuilder to create a rule that runs the command inside an sbox sandbox.
 	rule := android.NewRuleBuilder(pctx, ctx).Sbox(genDir, manifestPath)
 
 	rule.Command().
-		Text(rawCommand).
+		Text("bash -ec").
+		Text(proptools.ShellEscape(rawCommand)).
 		ImplicitOutput(dummyDep).
 		Implicits(g.inputDeps).
 		Implicits(g.implicitDeps)

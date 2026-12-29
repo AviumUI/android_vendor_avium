@@ -51,8 +51,12 @@ object AviumBlurFocusCurve {
     /** Skia Gaussian sigma threshold below which RenderEffect is detached for subpixel sharpness. */
     const val FOREGROUND_MIN_SIGMA_PX = 0.48f
 
-    /** Ratio matching Skia Gaussian sigma to SurfaceFlinger Kawase blur radius. */
-    const val DEFAULT_RADIUS_TO_SIGMA_SCALE = 0.52f
+    /**
+     * Ratio matching Android RenderEffect.createBlurEffect(radius) (which internally applies
+     * Blur::convertRadiusToSigma = 0.57735*r + 0.5) to SurfaceFlinger Kawase background blur radius
+     * so foreground workspace icons/widgets match full 34dp wallpaper depth uniformly.
+     */
+    const val DEFAULT_RADIUS_TO_SIGMA_SCALE = 0.92f
 
     /** Shared spring convergence thresholds avoiding wasted VSync frames once blur is 0px. */
     const val RADIUS_POSITION_EPSILON_PX = 0.45f

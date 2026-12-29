@@ -1,0 +1,5 @@
+# Never commit APEX AVB or APK signing keys to the public repository.
+*.pem
+*.pk8
+*.avbpubkey
+*.key

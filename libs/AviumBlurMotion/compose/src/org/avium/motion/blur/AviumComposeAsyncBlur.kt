@@ -63,6 +63,9 @@ fun rememberCrossWindowBlurEnabled(): State<Boolean> {
  * Runs AviumUI's 120Hz critically-damped async chase spring in Compose to drive synchronized
  * background blur radius and scrim alpha with active peak refresh-rate voting and 0% idle CPU.
  */
+private fun mapRadius(linear: Float, maxR: Float): Float =
+    if (maxR > 1f) AviumBlurFocusCurve.mapWindowBlurRadius(linear, maxR) else linear
+
 @Composable
 fun rememberAviumAsyncBlurState(
     targetRadiusPx: () -> Float,
@@ -75,14 +78,17 @@ fun rememberAviumAsyncBlurState(
     scrimOutSpec: AviumChaseSpringSpec = AviumBlurPresets.SCRIM_OUT,
 ): AviumAsyncBlurState {
     val hostView = LocalView.current
-    val radiusState = remember { mutableFloatStateOf(targetRadiusPx().coerceAtLeast(0f)) }
+    val radiusState =
+        remember {
+            mutableFloatStateOf(mapRadius(targetRadiusPx().coerceAtLeast(0f), maxRadiusPx()))
+        }
     val scrimState = remember { mutableFloatStateOf(targetScrimAlpha().coerceIn(0f, 1f)) }
     val chasingState = remember { mutableStateOf(false) }
 
     LaunchedEffect(hostView, blurInSpec, blurOutSpec, scrimInSpec, scrimOutSpec) {
         val radiusSpring =
             AviumChaseSpring1D(
-                position = radiusState.floatValue,
+                position = targetRadiusPx().coerceAtLeast(0f),
                 positionEpsilon = AviumBlurFocusCurve.RADIUS_POSITION_EPSILON_PX,
                 velocityEpsilon = AviumBlurFocusCurve.RADIUS_VELOCITY_EPSILON_PX,
             )
@@ -132,7 +138,7 @@ fun rememberAviumAsyncBlurState(
                     chasingState.value = false
                     radiusSpring.snapTo(tRadius)
                     scrimSpring.snapTo(tScrim)
-                    radiusState.floatValue = tRadius
+                    radiusState.floatValue = mapRadius(tRadius, maxRadiusPx())
                     scrimState.floatValue = tScrim
                     lastNanos = 0L
                     snapshotFlow {
@@ -173,13 +179,7 @@ fun rememberAviumAsyncBlurState(
                         scrimSpring.stepSub(liveScrim, subDt, sSpec)
                     }
                     val linearR = radiusSpring.position.coerceAtLeast(0f)
-                    val maxR = maxRadiusPx()
-                    radiusState.floatValue =
-                        if (maxR > 1f) {
-                            AviumBlurFocusCurve.mapWindowBlurRadius(linearR, maxR)
-                        } else {
-                            linearR
-                        }
+                    radiusState.floatValue = mapRadius(linearR, maxRadiusPx())
                     scrimState.floatValue = scrimSpring.position.coerceIn(0f, 1f)
                 }
             }

@@ -53,6 +53,7 @@ class AviumChoreographerBlurDriver @JvmOverloads constructor(
     private var hostView: View? = null
     private var lastFrameNanos = 0L
     private var running = false
+    private var callbackScheduled = false
     private var frameRateAcquired = false
 
     val currentRadiusPx: Float
@@ -67,6 +68,7 @@ class AviumChoreographerBlurDriver @JvmOverloads constructor(
     private val frameCallback =
         object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
+                callbackScheduled = false
                 if (!running) return
                 val dt = AviumFrameTiming.frameDeltaSeconds(frameTimeNanos, lastFrameNanos, hostView)
                 lastFrameNanos = frameTimeNanos
@@ -98,7 +100,10 @@ class AviumChoreographerBlurDriver @JvmOverloads constructor(
                     onUpdate.onBlurFrame(currentRadiusPx, currentScrimAlpha, false)
                 } else {
                     onUpdate.onBlurFrame(currentRadiusPx, currentScrimAlpha, true)
-                    Choreographer.getInstance().postFrameCallback(this)
+                    if (running && !callbackScheduled) {
+                        callbackScheduled = true
+                        Choreographer.getInstance().postFrameCallback(this)
+                    }
                 }
             }
         }
@@ -172,12 +177,16 @@ class AviumChoreographerBlurDriver @JvmOverloads constructor(
             AviumFrameTiming.acquireActiveFrameRate(hostView)
             frameRateAcquired = true
         }
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+        if (!callbackScheduled) {
+            callbackScheduled = true
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
     }
 
     private fun stopLoop() {
-        if (running) {
+        if (running || callbackScheduled) {
             running = false
+            callbackScheduled = false
             Choreographer.getInstance().removeFrameCallback(frameCallback)
         }
         lastFrameNanos = 0L

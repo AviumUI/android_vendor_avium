@@ -1202,14 +1202,13 @@ function avium_adapt_dt() {
 }
 
 function merge_files() {
-merge_file_parts "packages/apps/DepthWallpaperHelper/DepthWallpaperHelper.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/app/Maps/Maps.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/app/Photos/Photos.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/app/PrebuiltGmail/PrebuiltGmail.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/priv-app/DevicePersonalizationPrebuiltPixel2024-playstore_aiai_20250306.00_RC10/DevicePersonalizationPrebuiltPixel2024-playstore_aiai_20250306.00_RC10.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/priv-app/PrebuiltGmsCoreVic/PrebuiltGmsCoreVic.apk"
-merge_file_parts "vendor/pixel/gms/common/proprietary/product/priv-app/Velvet/Velvet.apk"
+    merge_file_parts "packages/apps/DepthWallpaperHelper/DepthWallpaperHelper.apk"
+    if [ -d "vendor/pixel/gms" ]; then
+        local part0
+        while IFS= read -r -d '' part0; do
+            merge_file_parts "${part0%.00.part}"
+        done < <(find "vendor/pixel/gms" -type f -name '*.00.part' -print0)
+    fi
 }
 
 merge_files

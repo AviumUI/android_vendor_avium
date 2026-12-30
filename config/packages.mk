@@ -70,7 +70,9 @@ PRODUCT_PACKAGES += \
     AviumMessaging \
     AviumContacts \
     AviumGallery \
-    AviumClock
+    AviumClock \
+    AviumRecorder \
+    AviumMusic
 
 # Avium Pop-Up View APEX
 PRODUCT_PACKAGES += \

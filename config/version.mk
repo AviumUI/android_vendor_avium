@@ -19,7 +19,8 @@ AVIUM_MAJOR_VERSION := 17
 AVIUM_MINOR_VERSION := 2
 AVIUM_PATCH_VERSION := 0
 
-AVIUM_BUILD ?= $(or $(LINEAGE_BUILD),$(patsubst lineage_%,%,$(patsubst avium_%,%,$(TARGET_PRODUCT))))
+AVIUM_BUILD := $(patsubst lineage_%,%,$(patsubst avium_%,%,$(or $(AVIUM_BUILD),$(LINEAGE_BUILD),$(TARGET_PRODUCT))))
+LINEAGE_BUILD := $(patsubst lineage_%,%,$(patsubst avium_%,%,$(or $(LINEAGE_BUILD),$(AVIUM_BUILD))))
 AVIUM_VER := AviumUI-$(AVIUM_MAJOR_VERSION).$(AVIUM_MINOR_VERSION).$(AVIUM_PATCH_VERSION)-$(AVIUM_BUILD)
 
 # Date format

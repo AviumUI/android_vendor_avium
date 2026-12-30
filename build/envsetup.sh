@@ -585,6 +585,8 @@ alias bib=breakfast
 
 function _avium_match_device() {
     local expected="${AVIUM_BUILD:-$LINEAGE_BUILD}"
+    expected="${expected#avium_}"
+    expected="${expected#lineage_}"
     if [ -z "$expected" ]; then
         return 1
     fi
@@ -1180,12 +1182,39 @@ function avium_adapt_dt() {
         echo "Usage: avium adapt_dt <device_tree_path>"
         return 1
     fi
-    find "$dt" -type f \( -name "*.mk" -o -name "Android.bp" \) -exec sed -i \
-        -e 's|vendor/lineage/config/BoardConfigLineage\.mk|vendor/avium/config/BoardConfigAvium.mk|g' \
-        -e 's|vendor/lineage/config/|vendor/avium/config/|g' \
-        -e 's|vendor/lineage/build/|vendor/avium/build/|g' \
-        -e 's|vendor/lineage/sepolicy/|device/lineage/sepolicy/|g' {} +
-    echo -e "${GREEN}Adapted Lineage device tree references in $dt to vendor/avium.${RESET}"
+
+    # 1. Rewrite vendor/lineage references to vendor/avium (and sepolicy to device/lineage/sepolicy)
+    find "$dt" -path '*/.git' -prune -o -type f \( -name "*.mk" -o -name "Android.bp" \) -print0 | \
+        xargs -0 -r sed -i \
+            -e 's|vendor/lineage/config/BoardConfigLineage\.mk|vendor/avium/config/BoardConfigAvium.mk|g' \
+            -e 's|vendor/lineage/config/|vendor/avium/config/|g' \
+            -e 's|vendor/lineage/build/|vendor/avium/build/|g' \
+            -e 's|vendor/lineage/sepolicy/|device/lineage/sepolicy/|g'
+
+    # 2. Rename lineage_<device>.mk -> avium_<device>.mk and update product targets
+    local mk_file mk_dir mk_base new_mk
+    while IFS= read -r -d '' mk_file; do
+        mk_dir="$(dirname "$mk_file")"
+        mk_base="$(basename "$mk_file")"
+        new_mk="${mk_dir}/avium_${mk_base#lineage_}"
+        if [ ! -e "$new_mk" ]; then
+            mv "$mk_file" "$new_mk"
+            echo -e "${GREEN}Renamed ${mk_file} -> ${new_mk}${RESET}"
+        fi
+    done < <(find "$dt" -path '*/.git' -prune -o -type f -name "lineage_*.mk" -print0)
+
+    # Update PRODUCT_NAME and lineage_*.mk references inside makefiles
+    find "$dt" -path '*/.git' -prune -o -type f -name "*.mk" -print0 | \
+        xargs -0 -r sed -i -E \
+            -e 's|^([[:space:]]*PRODUCT_NAME[[:space:]]*[:?]?=[[:space:]]*)lineage_|\1avium_|g' \
+            -e 's|(^|[[:space:]/,])lineage_([A-Za-z0-9_.$()-]+\.mk)|\1avium_\2|g'
+
+    # Update COMMON_LUNCH_CHOICES in AndroidProducts.mk
+    find "$dt" -path '*/.git' -prune -o -type f -name "AndroidProducts.mk" -print0 | \
+        xargs -0 -r sed -i -E \
+            -e 's|(^|[[:space:]])lineage_([A-Za-z0-9_]+-)|\1avium_\2|g'
+
+    echo -e "${GREEN}Adapted Lineage device tree in $dt to AviumUI (vendor/avium + avium_<device>).${RESET}"
 
     local excluded_matches
     excluded_matches=$({ grep -rlE --exclude-dir=.git \

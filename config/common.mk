@@ -25,7 +25,8 @@ PRODUCT_SOURCE_ROOT_DIRS += -prebuilts/misc/protobuf_vendorcompat
 -include $(sort $(wildcard vendor/*/*/exclude-bp.mk))
 
 PRODUCT_BRAND ?= AviumUI
-AVIUM_BUILD ?= $(or $(LINEAGE_BUILD),$(patsubst lineage_%,%,$(patsubst avium_%,%,$(TARGET_PRODUCT))))
+AVIUM_BUILD := $(patsubst lineage_%,%,$(patsubst avium_%,%,$(or $(AVIUM_BUILD),$(LINEAGE_BUILD),$(TARGET_PRODUCT))))
+LINEAGE_BUILD := $(patsubst lineage_%,%,$(patsubst avium_%,%,$(or $(LINEAGE_BUILD),$(AVIUM_BUILD))))
 
 ifeq ($(PRODUCT_GMS_CLIENTID_BASE),)
 PRODUCT_PRODUCT_PROPERTIES += \

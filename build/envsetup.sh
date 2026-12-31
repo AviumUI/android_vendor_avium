@@ -1172,7 +1172,7 @@ function build_kernel() {
 
     mkdir -p "${target_kernel_dir}"
     cp -a "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist/"* "${target_kernel_dir}/"
-    chmod -x "${target_kernel_dir}/"*
+    find "${target_kernel_dir}" -maxdepth 1 -type f -exec chmod -x {} +
     echo "Kernel build output copied to ${target_kernel_dir}/"
 }
 

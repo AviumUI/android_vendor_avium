@@ -23,7 +23,7 @@ lineage_generator {
 
     // The headers make command
     cmd: "set -e; " +
-         "(cd $(KERNEL_BUILD_OUT_PREFIX).; " +
+         "(cd $(BUILD_TOP); " +
          "if [ -n \"$(TARGET_KERNEL_PLATFORM_TARGET)\" ]; then " +
          "    pushd $(KERNEL_PATH); " +
          "    ./tools/bazel --output_user_root=$(KERNEL_BUILD_OUT_PREFIX)$(genDir)/bazel-out --output_root=$(KERNEL_BUILD_OUT_PREFIX)$(genDir)/bazel-out run --experimental_convenience_symlinks=ignore --cpu=$(KERNEL_ARCH) //$(TARGET_KERNEL_SOURCE):$(TARGET_KERNEL_PLATFORM_TARGET)_uapi_headers_dist -- --destdir=$(KERNEL_BUILD_OUT_PREFIX)$(genDir); " +
@@ -61,7 +61,7 @@ lineage_generator {
 
     // The headers extract command
     cmd: "set -e; " +
-         "(cd $(KERNEL_BUILD_OUT_PREFIX).; " +
+         "(cd $(BUILD_TOP); " +
          "mkdir -p $(genDir) && gzip -d < $(TARGET_PREBUILT_KERNEL_HEADERS) | tar -x -C $(genDir) && vendor/avium/tools/clean_headers.sh $(KERNEL_BUILD_OUT_PREFIX)$(genDir))",
 
     // Directories that can be imported by a cc_* module generated_headers property

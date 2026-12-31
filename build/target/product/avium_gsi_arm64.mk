@@ -31,6 +31,15 @@ endif
 
 include vendor/avium/build/target/product/avium_generic_target.mk
 
+# Explicitly include extra VNDK APEX snapshots in PRODUCT_PACKAGES so Soong
+# partial analysis builds and installs com.android.vndk.v31..v34.apex even
+# when USE_SOONG_DEFINED_SYSTEM_IMAGE := false (Kati-built system.img).
+PRODUCT_PACKAGES += \
+    com.android.vndk.v31 \
+    com.android.vndk.v32 \
+    com.android.vndk.v33 \
+    com.android.vndk.v34
+
 # Relax privapp-permissions enforcement to log on GSI so stock vendor overlays
 # or cross-device mismatches do not crash-loop system_server before boot.
 PRODUCT_PRODUCT_PROPERTIES += \

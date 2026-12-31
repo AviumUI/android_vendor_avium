@@ -533,6 +533,22 @@ function mfull() {
         targets=("otapackage")
     fi
 
+    # Kernels built by kernel.mk need Kati's kernel, DTB/DTBO, depmod and
+    # packaging rules. Preserve the original goals, including bacon.
+    local platform kernel_config ext_config no_kernel override
+    no_kernel="$(_get_build_var_cached TARGET_NO_KERNEL)" || return $?
+    override="$(_get_build_var_cached TARGET_NO_KERNEL_OVERRIDE)" || return $?
+    if [ "$no_kernel" != true ] && [ "$override" != true ]; then
+        platform="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_TARGET)" || return $?
+        kernel_config="$(_get_build_var_cached TARGET_KERNEL_CONFIG)" || return $?
+        ext_config="$(_get_build_var_cached TARGET_KERNEL_CONFIG_EXT)" || return $?
+        if [ -n "$platform" ] || [ -n "$kernel_config$ext_config" ]; then
+            SOONG_ONLY=false SOONG_PARTIAL_ANALYSIS= SOONG_ATTEMPT_PARTIAL_ANALYSIS=true \
+                m "${targets[@]}"
+            return $?
+        fi
+    fi
+
     local do_bacon=0
     local build_targets=()
     local t
@@ -549,7 +565,9 @@ function mfull() {
 
     if [ "$do_bacon" -eq 1 ]; then
         local out_dir="${OUT:-$(_get_build_var_cached PRODUCT_OUT)}"
-        local pkg_name="$(_get_build_var_cached AVIUM_PACKAGE_NAME)"
+        local pkg_name
+        pkg_name="$(_get_build_var_cached AVIUM_PACKAGE_NAME)" || return 1
+        [[ -n "$out_dir" && -n "$pkg_name" ]] || return 1
         local ota_zip
         local top_dir="$(gettop)"; local soong_out="${OUT_DIR:-out}/soong"; [[ "$soong_out" = /* ]] || soong_out="${top_dir}/${soong_out}"; ota_zip="$(ls -t "${soong_out}/.intermediates/build/soong/fsgen/${dev_module}"/*/ota.zip 2>/dev/null | head -n 1)"
         if [ -z "$ota_zip" ] || [ ! -f "$ota_zip" ]; then
@@ -557,8 +575,15 @@ function mfull() {
             return 1
         fi
         local target_pkg="${out_dir}/${pkg_name}.zip"
-        ln -f "$ota_zip" "$target_pkg"
-        (cd "$out_dir" && sha256sum "${pkg_name}.zip" > "${pkg_name}.zip.sha256sum")
+        ln -f -- "$ota_zip" "$target_pkg" || return 1
+        (
+            cd "$out_dir" || exit 1
+            local checksum
+            checksum="$(mktemp "./.${pkg_name}.zip.sha256sum.XXXXXXXX")" || exit 1
+            trap 'rm -f -- "$checksum"' EXIT
+            sha256sum -- "${pkg_name}.zip" > "$checksum" || exit 1
+            mv -f -- "$checksum" "${pkg_name}.zip.sha256sum" || exit 1
+        ) || return 1
         echo "Package Complete: ${target_pkg}"
     fi
 }
@@ -1109,10 +1134,30 @@ function build_kernel() {
         fi
     fi
     local target_kernel_device target_kernel_dir target_kernel_source KERNEL_BUILD_TOP
-    target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)"
-    target_kernel_dir="${ANDROID_BUILD_TOP}/$(_get_build_var_cached TARGET_KERNEL_DIR)"
-    target_kernel_source="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_SOURCE)"
-    KERNEL_BUILD_TOP="${ANDROID_BUILD_TOP}/out-kernel/${target_kernel_source}"
+    local top kernel_subdir static_lists
+    [[ -n "$ANDROID_BUILD_TOP" ]] || return 1
+    top="$(realpath -e -- "$ANDROID_BUILD_TOP")" || return 1
+    [[ "$top" != / ]] || return 1
+    target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)" || return 1
+    kernel_subdir="$(_get_build_var_cached TARGET_KERNEL_DIR)" || return 1
+    target_kernel_source="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_SOURCE)" || return 1
+    static_lists="$(_get_build_var_cached TARGET_PROVIDES_STATIC_MODULE_LISTS)" || return 1
+    if [[ ! "$target_kernel_device" =~ ^[[:alnum:]_][[:alnum:]_.+-]*$ ||
+          -z "$kernel_subdir" || "$kernel_subdir" == /* ||
+          -z "$target_kernel_source" || "$target_kernel_source" == /* ]]; then
+        echo "Invalid kernel build configuration" >&2
+        return 1
+    fi
+    target_kernel_dir="$(realpath -m -- "$top/$kernel_subdir")" || return 1
+    KERNEL_BUILD_TOP="$(realpath -m -- "$top/out-kernel/$target_kernel_source")" || return 1
+    local kernel_root
+    kernel_root="$(realpath -m -- "$top/out-kernel")" || return 1
+    if [[ "$target_kernel_dir" != "$top/"* || "$KERNEL_BUILD_TOP" != "$kernel_root/"* ||
+          "$kernel_root" == / || "$kernel_root" == "$top" ||
+          "$KERNEL_BUILD_TOP/" == "$target_kernel_dir/"* || "$target_kernel_dir/" == "$KERNEL_BUILD_TOP/"* ]]; then
+        echo "Unsafe kernel build paths" >&2
+        return 1
+    fi
 
     if [ ! -d "${KERNEL_BUILD_TOP}/.repo" ]; then
         echo "Kernel source ${KERNEL_BUILD_TOP} is missing, preparing folder structure"
@@ -1162,17 +1207,133 @@ function build_kernel() {
     fi
     popd >/dev/null
 
-    if [ -d "${target_kernel_dir}" ]; then
-        local find_args=("-maxdepth" "1" "-type" "f" "!" "-name" ".gitignore")
-        if [[ "$(_get_build_var_cached TARGET_PROVIDES_STATIC_MODULE_LISTS)" == "true" ]]; then
-            find_args+=("!" "-name" "*.modules.load*" "!" "-name" "*.modules.blocklist")
+    local dist="$KERNEL_BUILD_TOP/out/$target_kernel_device/dist"
+    local -a artifacts=()
+    [[ -d "$dist" ]] || return 1
+    local file name
+    for file in "$dist/"*; do
+        [[ -e "$file" || -L "$file" ]] || continue
+        name="${file##*/}"
+        if [[ "$static_lists" == true && -f "$target_kernel_dir/$name" &&
+              ( "$name" == *.modules.load* || "$name" == *.modules.blocklist ) ]]; then
+            continue
         fi
-        find "${target_kernel_dir}" "${find_args[@]}" -delete
+        artifacts+=("$file")
+    done
+    if [[ ${#artifacts[@]} -eq 0 ]]; then
+        echo "No kernel outputs in $dist" >&2
+        return 1
     fi
 
-    mkdir -p "${target_kernel_dir}"
-    cp -a "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist/"* "${target_kernel_dir}/"
-    find "${target_kernel_dir}" -maxdepth 1 -type f -exec chmod -x {} +
+    mkdir -p -- "$target_kernel_dir" || return 1
+
+    # Stage all new outputs in a same-filesystem temp directory so copy, chmod,
+    # or validation failures never leave mixed old/new artifacts in target_kernel_dir.
+    local stage_dir
+    stage_dir="$(mktemp -d -- "${target_kernel_dir}/.kernel_stage.XXXXXXXX")" || return 1
+    if ! cp -a -- "${artifacts[@]}" "$stage_dir/"; then
+        rm -rf -- "$stage_dir"
+        return 1
+    fi
+    if ! find "$stage_dir" -maxdepth 1 -type f -exec chmod -x {} +; then
+        rm -rf -- "$stage_dir"
+        return 1
+    fi
+
+    # Verify a board-configured or standard kernel image artifact exists before swap.
+    local expected_image=""
+    expected_image="$(_get_build_var_cached BOARD_KERNEL_IMAGE_NAME 2>/dev/null || true)"
+    local has_image=0
+    if [[ -n "$expected_image" ]]; then
+        [[ -f "$stage_dir/$expected_image" ]] && has_image=1
+    else
+        for file in "$stage_dir/"*; do
+            [[ -f "$file" && ! -L "$file" ]] || continue
+            name="${file##*/}"
+            case "$name" in
+                Image|Image.*|Image-*|zImage|zImage-*|bzImage|uImage|vmlinux|boot.img|kernel)
+                    has_image=1
+                    break
+                    ;;
+            esac
+        done
+    fi
+    if [[ "$has_image" -ne 1 ]]; then
+        echo "Error: Missing kernel image artifact in $dist" >&2
+        rm -rf -- "$stage_dir"
+        return 1
+    fi
+
+    local -A staged_names=()
+    local -a staged_entries=()
+    for file in "$stage_dir/"*; do
+        [[ -e "$file" || -L "$file" ]] || continue
+        name="${file##*/}"
+        staged_names["$name"]=1
+        staged_entries+=("$name")
+    done
+
+    local -a managed_old=()
+    for file in "$target_kernel_dir/"*; do
+        [[ -e "$file" || -L "$file" ]] || continue
+        name="${file##*/}"
+        [[ "$name" != .* ]] || continue
+        if [[ "$static_lists" == true && -f "$file" && ! -L "$file" &&
+              ( "$name" == *.modules.load* || "$name" == *.modules.blocklist ) ]]; then
+            continue
+        fi
+        # Preserve device-managed build/repo/insmod metadata unless replaced by dist.
+        if [[ -z "${staged_names[$name]+x}" ]]; then
+            case "$name" in
+                Android.bp|Android.mk|OWNERS|README*|MODULE_LICENSE*|NOTICE*|init.insmod.*.cfg)
+                    continue
+                    ;;
+            esac
+        fi
+        managed_old+=("$name")
+    done
+
+    local backup_dir
+    backup_dir="$(mktemp -d -- "${target_kernel_dir}/.kernel_backup.XXXXXXXX")" || {
+        rm -rf -- "$stage_dir"
+        return 1
+    }
+    local -a moved_old=()
+    local -a moved_new=()
+    local swap_ok=1
+
+    for name in "${managed_old[@]}"; do
+        if mv -- "$target_kernel_dir/$name" "$backup_dir/$name"; then
+            moved_old+=("$name")
+        else
+            swap_ok=0
+            break
+        fi
+    done
+
+    if [[ "$swap_ok" -eq 1 ]]; then
+        for name in "${staged_entries[@]}"; do
+            if mv -- "$stage_dir/$name" "$target_kernel_dir/$name"; then
+                moved_new+=("$name")
+            else
+                swap_ok=0
+                break
+            fi
+        done
+    fi
+
+    if [[ "$swap_ok" -ne 1 ]]; then
+        for name in "${moved_new[@]}"; do
+            rm -rf -- "$target_kernel_dir/$name"
+        done
+        for name in "${moved_old[@]}"; do
+            mv -- "$backup_dir/$name" "$target_kernel_dir/$name" 2>/dev/null || true
+        done
+        rm -rf -- "$backup_dir" "$stage_dir"
+        return 1
+    fi
+
+    rm -rf -- "$backup_dir" "$stage_dir"
     echo "Kernel build output copied to ${target_kernel_dir}/"
 }
 

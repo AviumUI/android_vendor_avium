@@ -25,27 +25,44 @@ endif
 
 define build-dtimage-target
     $(call pretty,"Target dt image: $@")
-    $(hide) for dir in $(possible_dtb_dirs); do \
+    $(hide) dtb_dir=""; \
+    for dir in $(possible_dtb_dirs); do \
         if [ -d "$$dir" ]; then \
             dtb_dir="$$dir"; \
             break; \
         fi; \
     done; \
-    $(DTBTOOL) $(BOARD_DTBTOOL_ARGS) -o $@ -s $(BOARD_KERNEL_PAGESIZE) -p $(KERNEL_OUT)/scripts/dtc/ "$$dtb_dir";
-    $(hide) chmod a+r $@
+    [ -n "$$dtb_dir" ] || { echo "Error: No DTB directory found in $(possible_dtb_dirs)" >&2; exit 1; }; \
+    $(DTBTOOL) $(BOARD_DTBTOOL_ARGS) -o $@ -s $(BOARD_KERNEL_PAGESIZE) -p $(KERNEL_OUT)/scripts/dtc/ "$$dtb_dir" && \
+    { printf '%s:' "$@"; \
+      find "$${dtb_dir%/}" -type f -name '*.dtb' | LC_ALL=C sort | sed -e 's/[\\ #]/\\&/g' -e 's/^/ /' | tr -d '\n'; \
+      printf '\n'; \
+    } > "$@.d" && \
+    chmod a+r $@
 endef
 
 ifeq ($(strip $(BOARD_KERNEL_LZ4C_DT)),true)
+DT_RAW_IMAGE := $(PRODUCT_OUT)/obj/PACKAGING/dtimage_intermediates/dt.img
 LZ4_DT_IMAGE := $(PRODUCT_OUT)/dt-lz4.img
-endif
+DT_LZ4_TOOL := prebuilts/kernel-build-tools/$(HOST_OS)-x86/bin/lz4
 
+$(DT_RAW_IMAGE): .KATI_DEPFILE := $(DT_RAW_IMAGE).d
+$(DT_RAW_IMAGE): $(DTBTOOL) $(INSTALLED_KERNEL_TARGET)
+	$(hide) mkdir -p $(dir $@)
+	$(build-dtimage-target)
+
+$(LZ4_DT_IMAGE): $(DT_RAW_IMAGE) $(DT_LZ4_TOOL)
+	$(hide) $(DT_LZ4_TOOL) -9 < $< > $@
+
+$(INSTALLED_DTIMAGE_TARGET): $(LZ4_DT_IMAGE) | $(ACP)
+	$(hide) $(ACP) $< $@
+	@echo "Made DT image: $@"
+else
+$(INSTALLED_DTIMAGE_TARGET): .KATI_DEPFILE := $(INSTALLED_DTIMAGE_TARGET).d
 $(INSTALLED_DTIMAGE_TARGET): $(DTBTOOL) $(INSTALLED_KERNEL_TARGET)
 	$(build-dtimage-target)
-ifeq ($(strip $(BOARD_KERNEL_LZ4C_DT)),true)
-	prebuilts/kernel-build-tools/${HOST_OS}-x86/bin/lz4 -9 < $@ > $(LZ4_DT_IMAGE)
-	$(hide) $(ACP) $(LZ4_DT_IMAGE) $@
-endif
 	@echo "Made DT image: $@"
+endif
 
 else
 

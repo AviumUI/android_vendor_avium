@@ -1,0 +1,3 @@
+;; This system_ext public property type is new in Avium and has
+;; no corresponding public type in the 202504 vendor policy.
+(typeattributeset new_objects (avium_version_prop))

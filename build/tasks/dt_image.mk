@@ -36,16 +36,25 @@ define build-dtimage-target
 endef
 
 ifeq ($(strip $(BOARD_KERNEL_LZ4C_DT)),true)
+DT_RAW_IMAGE := $(PRODUCT_OUT)/obj/PACKAGING/dtimage_intermediates/dt.img
 LZ4_DT_IMAGE := $(PRODUCT_OUT)/dt-lz4.img
-endif
+DT_LZ4_TOOL := prebuilts/kernel-build-tools/$(HOST_OS)-x86/bin/lz4
 
+$(DT_RAW_IMAGE): $(DTBTOOL) $(INSTALLED_KERNEL_TARGET)
+	$(hide) mkdir -p $(dir $@)
+	$(build-dtimage-target)
+
+$(LZ4_DT_IMAGE): $(DT_RAW_IMAGE) $(DT_LZ4_TOOL)
+	$(hide) $(DT_LZ4_TOOL) -9 < $< > $@
+
+$(INSTALLED_DTIMAGE_TARGET): $(LZ4_DT_IMAGE) | $(ACP)
+	$(hide) $(ACP) $< $@
+	@echo "Made DT image: $@"
+else
 $(INSTALLED_DTIMAGE_TARGET): $(DTBTOOL) $(INSTALLED_KERNEL_TARGET)
 	$(build-dtimage-target)
-ifeq ($(strip $(BOARD_KERNEL_LZ4C_DT)),true)
-	prebuilts/kernel-build-tools/${HOST_OS}-x86/bin/lz4 -9 < $@ > $(LZ4_DT_IMAGE)
-	$(hide) $(ACP) $(LZ4_DT_IMAGE) $@
-endif
 	@echo "Made DT image: $@"
+endif
 
 else
 

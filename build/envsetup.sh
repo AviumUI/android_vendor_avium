@@ -533,6 +533,22 @@ function mfull() {
         targets=("otapackage")
     fi
 
+    # Kernels built by kernel.mk need Kati's kernel, DTB/DTBO, depmod and
+    # packaging rules. Preserve the original goals, including bacon.
+    local platform kernel_config ext_config no_kernel override
+    no_kernel="$(_get_build_var_cached TARGET_NO_KERNEL)" || return $?
+    override="$(_get_build_var_cached TARGET_NO_KERNEL_OVERRIDE)" || return $?
+    if [ "$no_kernel" != true ] && [ "$override" != true ]; then
+        platform="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_TARGET)" || return $?
+        kernel_config="$(_get_build_var_cached TARGET_KERNEL_CONFIG)" || return $?
+        ext_config="$(_get_build_var_cached TARGET_KERNEL_CONFIG_EXT)" || return $?
+        if [ -n "$platform" ] || [ -n "$kernel_config$ext_config" ]; then
+            SOONG_ONLY=false SOONG_PARTIAL_ANALYSIS= SOONG_ATTEMPT_PARTIAL_ANALYSIS=true \
+                m "${targets[@]}"
+            return $?
+        fi
+    fi
+
     local do_bacon=0
     local build_targets=()
     local t
@@ -1109,10 +1125,30 @@ function build_kernel() {
         fi
     fi
     local target_kernel_device target_kernel_dir target_kernel_source KERNEL_BUILD_TOP
-    target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)"
-    target_kernel_dir="${ANDROID_BUILD_TOP}/$(_get_build_var_cached TARGET_KERNEL_DIR)"
-    target_kernel_source="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_SOURCE)"
-    KERNEL_BUILD_TOP="${ANDROID_BUILD_TOP}/out-kernel/${target_kernel_source}"
+    local top kernel_subdir static_lists
+    [[ -n "$ANDROID_BUILD_TOP" ]] || return 1
+    top="$(realpath -e -- "$ANDROID_BUILD_TOP")" || return 1
+    [[ "$top" != / ]] || return 1
+    target_kernel_device="$(_get_build_var_cached TARGET_KERNEL_DEVICE)" || return 1
+    kernel_subdir="$(_get_build_var_cached TARGET_KERNEL_DIR)" || return 1
+    target_kernel_source="$(_get_build_var_cached TARGET_KERNEL_PLATFORM_SOURCE)" || return 1
+    static_lists="$(_get_build_var_cached TARGET_PROVIDES_STATIC_MODULE_LISTS)" || return 1
+    if [[ ! "$target_kernel_device" =~ ^[[:alnum:]_][[:alnum:]_.+-]*$ ||
+          -z "$kernel_subdir" || "$kernel_subdir" == /* ||
+          -z "$target_kernel_source" || "$target_kernel_source" == /* ]]; then
+        echo "Invalid kernel build configuration" >&2
+        return 1
+    fi
+    target_kernel_dir="$(realpath -m -- "$top/$kernel_subdir")" || return 1
+    KERNEL_BUILD_TOP="$(realpath -m -- "$top/out-kernel/$target_kernel_source")" || return 1
+    local kernel_root
+    kernel_root="$(realpath -m -- "$top/out-kernel")" || return 1
+    if [[ "$target_kernel_dir" != "$top/"* || "$KERNEL_BUILD_TOP" != "$kernel_root/"* ||
+          "$kernel_root" == / || "$kernel_root" == "$top" ||
+          "$KERNEL_BUILD_TOP/" == "$target_kernel_dir/"* || "$target_kernel_dir/" == "$KERNEL_BUILD_TOP/"* ]]; then
+        echo "Unsafe kernel build paths" >&2
+        return 1
+    fi
 
     if [ ! -d "${KERNEL_BUILD_TOP}/.repo" ]; then
         echo "Kernel source ${KERNEL_BUILD_TOP} is missing, preparing folder structure"
@@ -1162,17 +1198,43 @@ function build_kernel() {
     fi
     popd >/dev/null
 
-    if [ -d "${target_kernel_dir}" ]; then
-        local find_args=("-maxdepth" "1" "-type" "f" "!" "-name" ".gitignore")
-        if [[ "$(_get_build_var_cached TARGET_PROVIDES_STATIC_MODULE_LISTS)" == "true" ]]; then
-            find_args+=("!" "-name" "*.modules.load*" "!" "-name" "*.modules.blocklist")
+    local dist="$KERNEL_BUILD_TOP/out/$target_kernel_device/dist"
+    local -a artifacts=()
+    [[ -d "$dist" ]] || return 1
+    local file
+    for file in "$dist/"*; do
+        [[ -e "$file" || -L "$file" ]] || continue
+        if [[ "$static_lists" == true && -f "$target_kernel_dir/${file##*/}" &&
+              ( "$file" == *.modules.load* || "$file" == *.modules.blocklist ) ]]; then
+            continue
         fi
-        find "${target_kernel_dir}" "${find_args[@]}" -delete
+        artifacts+=("$file")
+    done
+    if [[ ${#artifacts[@]} -eq 0 ]]; then
+        echo "No kernel outputs in $dist" >&2
+        return 1
     fi
 
-    mkdir -p "${target_kernel_dir}"
-    cp -a "${KERNEL_BUILD_TOP}/out/${target_kernel_device}/dist/"* "${target_kernel_dir}/"
-    find "${target_kernel_dir}" -maxdepth 1 -type f -exec chmod -x {} +
+    mkdir -p -- "$target_kernel_dir" || return 1
+    # Do not remove previous outputs until the new artifacts have been copied.
+    local -a old_files=()
+    local -A keep=()
+    for file in "${artifacts[@]}"; do
+        keep["${file##*/}"]=1
+    done
+    for file in "$target_kernel_dir/"*; do
+        [[ -f "$file" && ! -L "$file" ]] || continue
+        [[ -z "${keep[${file##*/}]+x}" ]] || continue
+        if [[ "$static_lists" == true && ( "$file" == *.modules.load* || "$file" == *.modules.blocklist ) ]]; then
+            continue
+        fi
+        old_files+=("$file")
+    done
+    cp -a -- "${artifacts[@]}" "$target_kernel_dir/" || return 1
+    if [[ ${#old_files[@]} -ne 0 ]]; then
+        rm -f -- "${old_files[@]}" || return 1
+    fi
+    find "$target_kernel_dir" -maxdepth 1 -type f -exec chmod -x {} + || return 1
     echo "Kernel build output copied to ${target_kernel_dir}/"
 }
 

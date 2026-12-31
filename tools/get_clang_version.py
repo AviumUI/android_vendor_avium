@@ -13,7 +13,7 @@ with open(f"{script_dir}/../vars/aosp_target_release") as f:
 
 for path in [
     f"{script_dir}/../release/flag_values/{aosp_target_release}/RELEASE_BUILD_CLANG_VERSION.textproto",
-    f"build/release/flag_values/{aosp_target_release}/RELEASE_BUILD_CLANG_VERSION.textproto",
+    f"{script_dir}/../../../build/release/flag_values/{aosp_target_release}/RELEASE_BUILD_CLANG_VERSION.textproto",
 ]:
     if not os.path.exists(path):
         continue

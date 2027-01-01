@@ -101,8 +101,8 @@ PRODUCT_DEXPREOPT_SPEED_APPS += \
 PRODUCT_PRODUCT_PROPERTIES += \
     dalvik.vm.systemuicompilerfilter=speed
 
-# SetupWizard theme on non-GMS builds
-ifneq ($(WITH_GMS), true)
+# SetupWizard theme on Vanilla and Built-in GMS APEX builds (disabled in legacy GMS)
+ifneq ($(strip $(WITH_GMS_LEGACY)),true)
 PRODUCT_PRODUCT_PROPERTIES += \
     setupwizard.theme=glif_expressive \
     setupwizard.feature.day_night_mode_enabled=true
@@ -127,5 +127,5 @@ PRODUCT_ARTIFACT_PATH_REQUIREMENT_ALLOWED_LIST += \
 # Include AviumUI configuration
 $(call inherit-product, vendor/avium/config/avium.mk)
 
-# Installable GMS APEX stubs (non-GMS builds)
+# GMS APEX (stubs by default on Vanilla; built-in full APEX when WITH_GMS=true)
 $(call inherit-product, vendor/avium/config/gms_apex.mk)

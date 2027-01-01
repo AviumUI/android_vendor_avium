@@ -1,12 +1,12 @@
-# 
-# Copyright (C) 2025 The AviumUI Project
-# 
+#
+# Copyright (C) 2025-2026 The AviumUI Project
+#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
-# 
+#
 #      http://www.apache.org/licenses/LICENSE-2.0
-# 
+#
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -17,7 +17,7 @@
 # AviumUI configuration file
 
 # Build
-# AVIUM_IS_OFFICIAL is a boolean flag to indicate 
+# AVIUM_IS_OFFICIAL is a boolean flag to indicate
 # whether the build is official or unofficial.
 AVIUM_IS_OFFICIAL ?= false
 # AVIUM_VERSION_APPEND_TIME_OF_DAY is a boolean flag to indicate
@@ -34,11 +34,25 @@ AVIUM_SETTINGS_SOC_MODEL_NAME ?= Unknown
 AVIUM_SETTINGS_DEVICE_CODENAME ?= Unknown
 
 # GMS
-# WITH_GMS is a boolean flag to indicate 
-# whether to include Google Mobile Services (GMS) in the build.
+# Three GMS build modes are supported:
+#   1. Vanilla + GMS APEX stubs (default): WITH_GMS=false (AVIUM_GMS_APEX_STUBS=true by default)
+#   2. Built-in GMS APEX (default GMS):    WITH_GMS=true (WITH_GMS_LEGACY=false)
+#   3. Traditional legacy GMS packages:    WITH_GMS=true WITH_GMS_LEGACY=true (or WITH_GMS_LEGACY=true)
 WITH_GMS ?= false
+WITH_GMS_LEGACY ?= false
+ifeq ($(strip $(WITH_GMS_LEGACY)),true)
+    WITH_GMS := true
+endif
+ifeq ($(strip $(WITH_GMS_LEGACY)),true)
+    AVIUM_GMS_MODE := legacy
+else ifeq ($(strip $(WITH_GMS)),true)
+    AVIUM_GMS_MODE := apex
+else
+    AVIUM_GMS_MODE := vanilla
+endif
+
 # LatinIMEGooglePrebuilt
-# Only works on vanilla builds.
+# Works on Vanilla and Built-in GMS APEX builds (disabled in legacy GMS builds).
 TARGET_INCLUDE_GOOGLEIME ?= false
 TARGET_GOOGLEIME_OVERRIDE_IME ?= false
 

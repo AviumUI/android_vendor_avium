@@ -54,7 +54,7 @@ else
 endif
 
 # GMS Status
-ifeq ($(WITH_GMS), true)
+ifeq ($(strip $(WITH_GMS)),true)
     AVIUM_VERSION := $(AVIUM_VERSION)-GMS
     AVIUM_PACKAGE_NAME := $(AVIUM_PACKAGE_NAME)-GMS
 else
@@ -69,6 +69,7 @@ PRODUCT_PRODUCT_PROPERTIES += \
 	ro.avium.device=$(AVIUM_BUILD) \
 	ro.lineage.device=$(AVIUM_BUILD) \
 	ro.avium.display.version=$(AVIUM_DISPLAY_VERSION) \
+	ro.avium.gms_mode=$(AVIUM_GMS_MODE) \
 	ro.avium.gms_status=$(WITH_GMS) \
 	ro.avium.maintainer=$(AVIUM_MAINTAINER) \
 	ro.avium.is_official=$(AVIUM_IS_OFFICIAL) \

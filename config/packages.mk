@@ -29,6 +29,10 @@ ifeq ($(TARGET_INCLUDE_GOOGLEIME), true)
 endif # TARGET_INCLUDE_GOOGLEIME
 endif # WITH_GMS_LEGACY
 
+# Standalone Avium SystemUI (overrides AOSP SystemUI)
+PRODUCT_PACKAGES += \
+    AviumSystemUI
+
 # AviumUI Apps
 PRODUCT_PACKAGES += \
     FeatureSettings \

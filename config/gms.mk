@@ -1,12 +1,12 @@
-# 
+#
 # Copyright (C) 2025-2026 The AviumUI Project
-# 
+#
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
-# 
+#
 #      http://www.apache.org/licenses/LICENSE-2.0
-# 
+#
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
@@ -15,16 +15,23 @@
 #
 
 # AviumUI GMS Configuration
+#
+# - WITH_GMS=false (default):
+#     Vanilla build; GMS APEX stubs are enabled by default in gms_apex.mk
+#     (set AVIUM_GMS_APEX_STUBS=false to disable).
+# - WITH_GMS=true, WITH_GMS_LEGACY=false (default GMS mode):
+#     Built-in full GMS APEX packages (org.avium.gms.core + org.avium.gms.apps)
+#     configured in gms_apex.mk.
+# - WITH_GMS=true, WITH_GMS_LEGACY=true (or WITH_GMS_LEGACY=true):
+#     Traditional legacy Pixel GMS packages from vendor/pixel/gms.
 
-ifeq ($(WITH_GMS),true)
-# Disable Google IME in avium prebuilts
+ifeq ($(strip $(WITH_GMS_LEGACY)),true)
+# Legacy Pixel GMS bundles LatinIMEGooglePrebuilt directly
 TARGET_INCLUDE_GOOGLEIME := false
 TARGET_GOOGLEIME_OVERRIDE_IME := false
-endif # WITH_GMS
 
-# Check if repository exists
+# Check if legacy GMS repositories exist
 MISSING_DIRS :=
-ifeq ($(WITH_GMS), true)
 ifeq ($(wildcard vendor/pixel/gms),)
 MISSING_DIRS += vendor/pixel/gms
 endif
@@ -34,20 +41,16 @@ endif
 ifeq ($(wildcard vendor/pixel/sounds),)
 MISSING_DIRS += vendor/pixel/sounds
 endif
-endif # WITH_GMS
+
 ifneq ($(strip $(MISSING_DIRS)),)
-$(warning Missing required directories: $(MISSING_DIRS))
-$(warning You may want to run 'avium get_gms' command to sync them.)
-$(error Aborting due to missing required repositories)
+$(warning Missing required legacy GMS directories: $(MISSING_DIRS))
+$(warning Run 'avium get_gms' to sync them, or unset WITH_GMS_LEGACY to use Built-in GMS APEX.)
+$(error Aborting due to missing required legacy GMS repositories)
 endif
 
-# Get non-opensource aspects
-ifeq ($(strip $(MISSING_DIRS)),)
-ifeq ($(WITH_GMS), true)
-# Pixel GMS
+# Traditional Pixel GMS
 $(call inherit-product, vendor/pixel/gms/products/gms.mk)
-endif # WITH_GMS
-endif # MISSING_DIRS
+endif # WITH_GMS_LEGACY
 
 # Pixel Clocks / Sounds / GSans (loaded automatically when synced)
 $(call inherit-product-if-exists, vendor/pixel/clocks/products/clocks.mk)

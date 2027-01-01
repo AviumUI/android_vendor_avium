@@ -5,8 +5,8 @@ $(call inherit-product, vendor/avium/config/common.mk)
 $(call inherit-product-if-exists, frameworks/base/data/sounds/AudioPackage14.mk)
 include vendor/avium/config/aosp_audio.mk
 
-# Default notification/alarm sounds
-ifneq ($(WITH_GMS), true)
+# Default notification/alarm sounds (skipped when Pixel sounds are bundled)
+ifeq ($(if $(filter true,$(WITH_GMS) $(WITH_GMS_LEGACY)),$(wildcard vendor/pixel/sounds)),)
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.config.notification_sound=Argon.ogg \
     ro.config.alarm_alert=Hassium.ogg

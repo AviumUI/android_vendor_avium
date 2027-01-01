@@ -181,6 +181,132 @@ function get_gms() {
     esac
 }
 
+
+function get_gms_apex() {
+    local T="$(gettop)"
+    if [ -z "$T" ]; then
+        echo "Couldn't locate the top of the tree. Try setting TOP."
+        return 1
+    fi
+
+    local out_dir="$T/vendor/pixel/gms_apex"
+    local manifest_url="https://github.com/AviumUI/avium_gms_apex/releases/latest/download/manifest.json"
+    local pubkey_url="https://raw.githubusercontent.com/AviumUI/avium_gms_apex/main/apex/keys/org.avium.gms.avbpubkey"
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --out-dir)
+                out_dir="$2"; shift 2 ;;
+            --manifest-url)
+                manifest_url="$2"; shift 2 ;;
+            --pubkey-url)
+                pubkey_url="$2"; shift 2 ;;
+            -h|--help)
+                echo "Usage: avium get_gms_apex [--out-dir DIR] [--manifest-url URL] [--pubkey-url URL]"
+                echo "Downloads prebuilt org.avium.gms.{core,apps}.apex, verifies SHA-256, and generates Android.bp."
+                return 0 ;;
+            *)
+                echo -e "${RED}error:${RESET} unknown get_gms_apex argument: $1"
+                return 1 ;;
+        esac
+    done
+
+    mkdir -p "$out_dir"
+    echo -e "${BLUE}Fetching GMS APEX manifest from ${manifest_url}...${RESET}"
+    curl -fL --retry 3 "$manifest_url" -o "$out_dir/manifest.json" || return 1
+
+    python3 - "$out_dir" << 'PY_DL' || return 1
+import hashlib, json, os, subprocess, sys
+
+out_dir = sys.argv[1]
+with open(os.path.join(out_dir, "manifest.json"), "r") as f:
+    m = json.load(f)
+
+modules = m.get("modules", {})
+for pkg in ("org.avium.gms.core", "org.avium.gms.apps"):
+    info = modules.get(pkg)
+    if not info:
+        raise SystemExit(f"Missing module {pkg} in manifest.json")
+    dst = os.path.join(out_dir, info["fileName"])
+    expected = info["sha256"].lower()
+    need_dl = True
+    if os.path.isfile(dst):
+        h = hashlib.sha256()
+        with open(dst, "rb") as fp:
+            for chunk in iter(lambda: fp.read(1024 * 1024), b""):
+                h.update(chunk)
+        if h.hexdigest().lower() == expected:
+            print(f"[OK] {info['fileName']} already up to date (sha256 verified)")
+            need_dl = False
+    if need_dl:
+        print(f"Downloading {info['fileName']} ({info['url']})...")
+        subprocess.check_call(["curl", "-fL", "--retry", "3", info["url"], "-o", dst + ".tmp"])
+        h = hashlib.sha256()
+        with open(dst + ".tmp", "rb") as fp:
+            for chunk in iter(lambda: fp.read(1024 * 1024), b""):
+                h.update(chunk)
+        got = h.hexdigest().lower()
+        if got != expected:
+            os.remove(dst + ".tmp")
+            raise SystemExit(f"SHA-256 mismatch for {info['fileName']}: expected {expected}, got {got}")
+        os.replace(dst + ".tmp", dst)
+        print(f"[OK] Verified {info['fileName']} ({got[:16]}...)")
+PY_DL
+
+    if [ ! -f "$out_dir/org.avium.gms.avbpubkey" ]; then
+        echo -e "${BLUE}Fetching org.avium.gms.avbpubkey...${RESET}"
+        curl -fL --retry 3 "$pubkey_url" -o "$out_dir/org.avium.gms.avbpubkey" || return 1
+    fi
+
+    cat > "$out_dir/Android.bp" << 'BP_EOF'
+// Copyright (C) 2026 The AviumUI Project
+// SPDX-License-Identifier: Apache-2.0
+//
+// Prebuilt full GMS APEX modules for built-in GMS APEX builds (WITH_GMS=true, WITH_GMS_LEGACY=false).
+
+soong_config_module_type {
+    name: "avium_gms_prebuilt_apex",
+    module_type: "prebuilt_apex",
+    config_namespace: "avium_gms_apex",
+    bool_variables: ["prebuilt"],
+    properties: ["enabled"],
+}
+
+avium_gms_prebuilt_apex {
+    name: "org.avium.gms.core.prebuilt",
+    enabled: false,
+    soong_config_variables: {
+        prebuilt: {
+            enabled: true,
+        },
+    },
+    src: "org.avium.gms.core.apex",
+    filename: "org.avium.gms.core.apex",
+    product_specific: true,
+    installable: true,
+    skip_apk_validation: true,
+}
+
+avium_gms_prebuilt_apex {
+    name: "org.avium.gms.apps.prebuilt",
+    enabled: false,
+    soong_config_variables: {
+        prebuilt: {
+            enabled: true,
+        },
+    },
+    src: "org.avium.gms.apps.apex",
+    filename: "org.avium.gms.apps.apex",
+    product_specific: true,
+    installable: true,
+    skip_apk_validation: true,
+}
+BP_EOF
+
+    echo -e "${GREEN}Prebuilt GMS APEX ready under ${out_dir}.${RESET}"
+    echo -e "${GREEN}Build with WITH_GMS=true to bundle built-in GMS APEX.${RESET}"
+}
+
 function remove_gms() {
     if ! [ -n "$TOP" ];then
         echo "Couldn't locate the top of the tree.  Try setting TOP."
@@ -469,6 +595,10 @@ function avium() {
             shift
             get_gms "$@"
             ;;
+        get_gms_apex)
+            shift
+            get_gms_apex "$@"
+            ;;
         remove_gms)
             remove_gms
             ;;
@@ -484,10 +614,11 @@ function avium() {
             avium_adapt_dt "$@"
             ;;
         *)
-            echo "Usage: avium [build|adapt_dt|get_gms|remove_gms|gerrit] [options]"
+            echo "Usage: avium [build|adapt_dt|get_gms_apex|get_gms|remove_gms|gerrit] [options]"
             echo "       build       - Build Avium for a specific device and variant"
             echo "       adapt_dt    - Adapt a LineageOS device tree dir to vendor/avium"
-            echo "       get_gms     - Download GMS files"
+            echo "       get_gms_apex - Download prebuilt GMS APEX modules for WITH_GMS=true"
+            echo "       get_gms     - Download legacy Pixel GMS repos (for WITH_GMS_LEGACY=true)"
             echo "                     CLI mode: avium get_gms --cli [--update-local-manifests] [--run-sync]"
             echo "       remove_gms  - Remove GMS files"
             echo "       gerrit      - Gerrit utilities for AviumUI development"

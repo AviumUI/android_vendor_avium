@@ -5,30 +5,53 @@ package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
-// Signing keys (org.avium.gms.key and org.avium.gms.certificate) MUST live in an
-// out-of-tree private keys directory (e.g. vendor/avium-priv/keys/gms_apex),
-// never committed to this public repository. Enable these stub APEXes by setting
-// AVIUM_GMS_APEX_KEYS_DIR (see config/gms_apex.mk).
+// Development/test-only fallback keys so GMS APEX stubs build out-of-the-box when
+// out-of-tree production keys (AVIUM_GMS_APEX_KEYS_DIR) are not present.
+apex_key {
+    name: "org.avium.gms.dev.key",
+    public_key: "dev_keys/org.avium.gms.dev.avbpubkey",
+    private_key: "dev_keys/org.avium.gms.dev.pem",
+}
+
+android_app_certificate {
+    name: "org.avium.gms.dev.certificate",
+    certificate: "dev_keys/org.avium.gms.dev",
+}
+
+// Production signing keys (org.avium.gms.key and org.avium.gms.certificate) MUST live
+// in an out-of-tree private keys directory (e.g. vendor/avium-priv/keys/gms_apex),
+// never committed to this public repository (see config/gms_apex.mk).
 soong_config_module_type {
     name: "avium_gms_stub_apex",
     module_type: "apex",
     config_namespace: "avium_gms_apex",
-    bool_variables: ["enabled"],
-    properties: ["enabled"],
+    bool_variables: [
+        "enabled",
+        "use_priv_keys",
+    ],
+    properties: [
+        "enabled",
+        "key",
+        "certificate",
+    ],
 }
 
 avium_gms_stub_apex {
     name: "org.avium.gms.core",
     enabled: false,
+    key: "org.avium.gms.dev.key",
+    certificate: ":org.avium.gms.dev.certificate",
     soong_config_variables: {
         enabled: {
             enabled: true,
         },
+        use_priv_keys: {
+            key: "org.avium.gms.key",
+            certificate: ":org.avium.gms.certificate",
+        },
     },
     manifest: "core/apex_manifest.json",
     file_contexts: "file_contexts",
-    key: "org.avium.gms.key",
-    certificate: ":org.avium.gms.certificate",
     updatable: true,
     min_sdk_version: "35",
     product_specific: true,
@@ -39,15 +62,19 @@ avium_gms_stub_apex {
 avium_gms_stub_apex {
     name: "org.avium.gms.apps",
     enabled: false,
+    key: "org.avium.gms.dev.key",
+    certificate: ":org.avium.gms.dev.certificate",
     soong_config_variables: {
         enabled: {
             enabled: true,
         },
+        use_priv_keys: {
+            key: "org.avium.gms.key",
+            certificate: ":org.avium.gms.certificate",
+        },
     },
     manifest: "apps/apex_manifest.json",
     file_contexts: "file_contexts",
-    key: "org.avium.gms.key",
-    certificate: ":org.avium.gms.certificate",
     updatable: true,
     min_sdk_version: "35",
     product_specific: true,

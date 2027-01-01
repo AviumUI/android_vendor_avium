@@ -1,5 +1,5 @@
-# GMS
-ifeq ($(WITH_GMS),true)
+# Legacy GMS comms suite
+ifeq ($(strip $(WITH_GMS_LEGACY)),true)
 WITH_GMS_COMMS_SUITE := true
 endif
 
@@ -7,7 +7,7 @@ endif
 PRODUCT_PACKAGES += \
     Stk
 
-ifneq ($(WITH_GMS), true)
+ifeq ($(if $(filter true,$(WITH_GMS) $(WITH_GMS_LEGACY)),$(wildcard vendor/pixel/sounds)),)
 # Default ringtone
 PRODUCT_PRODUCT_PROPERTIES += \
     ro.config.ringtone=Orion.ogg

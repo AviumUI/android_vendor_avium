@@ -16,8 +16,8 @@
 
 # AviumUI extra packages configuration
 
-# LatinIMEGoogle
-ifneq ($(WITH_GMS), true)
+# LatinIMEGoogle (Vanilla and Built-in GMS APEX; legacy GMS bundles Gboard)
+ifneq ($(strip $(WITH_GMS_LEGACY)),true)
 ifeq ($(TARGET_INCLUDE_GOOGLEIME), true)
     ifeq ($(TARGET_GOOGLEIME_OVERRIDE_IME), true)
         PRODUCT_PACKAGES += \
@@ -27,7 +27,7 @@ ifeq ($(TARGET_INCLUDE_GOOGLEIME), true)
             LatinIMEGooglePrebuiltAvium
     endif
 endif # TARGET_INCLUDE_GOOGLEIME
-endif # WITH_GMS
+endif # WITH_GMS_LEGACY
 
 # AviumUI Apps
 PRODUCT_PACKAGES += \
@@ -119,8 +119,8 @@ endif
 # Avium LOS HAL Shim APEX
 $(call inherit-product-if-exists, packages/modules/LosHalShim/loshalshim.mk)
 
-# Standalone Avium Setup Wizard (non-GMS builds only)
-ifneq ($(WITH_GMS), true)
+# Standalone Avium Setup Wizard (Vanilla and Built-in GMS APEX builds)
+ifneq ($(strip $(WITH_GMS_LEGACY)),true)
 PRODUCT_PACKAGES += \
     AviumSetupWizard
 endif

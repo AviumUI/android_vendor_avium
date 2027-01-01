@@ -96,7 +96,8 @@ PRODUCT_PRODUCT_PROPERTIES += \
 
 # SystemUI dexpreopt
 PRODUCT_DEXPREOPT_SPEED_APPS += \
-    SystemUI
+    SystemUI \
+    AviumSystemUI
 
 PRODUCT_PRODUCT_PROPERTIES += \
     dalvik.vm.systemuicompilerfilter=speed

@@ -8,8 +8,13 @@
 #   - org.avium.gms.apps  (Google Dialer/Messages/Contacts/Photos/Calendar/Clock/Calculator + RROs)
 #
 # Packages prebuilt APKs, permissions/sysconfig/default-permissions XMLs, shared
-# jars, and compiled RROs from vendor/pixel/gms into ext4 (default, universal) or EROFS APEX
-# containers signed with out-of-tree keys from --key-dir / AVIUM_GMS_APEX_KEYS_DIR.
+# jars, and compiled RROs (flat overlay/<name>.apk layout) from vendor/pixel/gms
+# into ext4 (default, universal) or EROFS APEX containers signed with out-of-tree
+# keys from --key-dir / AVIUM_GMS_APEX_KEYS_DIR.
+#
+# Also supports --stub mode to generate official-key-signed empty v1 stub APEXes
+# (org.avium.gms.core-stub.apex / org.avium.gms.apps-stub.apex) for third-party
+# Vanilla ROM maintainers.
 
 set -euo pipefail
 
@@ -19,12 +24,14 @@ DEFAULT_AOSP_TOP="${ANDROID_BUILD_TOP:-/data/aosp17}"
 GMS_DIR="${DEFAULT_AOSP_TOP}/vendor/pixel/gms"
 OUT_DIR="${PWD}/out_gms_apex"
 VERSION_CODE=2
+VERSION_CODE_SET=0
 PACKAGE_TARGET="all"
 TOOLS_DIR=""
 ANDROID_JAR=""
 FRAMEWORK_RES=""
 FS_TYPE="ext4"
 EROFS_COMPRESSOR="lz4hc,9"
+STUB_MODE=0
 DRY_RUN=0
 
 KEY_DIR="${AVIUM_GMS_APEX_KEYS_DIR:-}"
@@ -33,6 +40,9 @@ KEY_PUB=""
 CERT_PK8=""
 CERT_X509=""
 FILE_CONTEXTS="${SCRIPT_DIR}/file_contexts"
+if [[ ! -f "${FILE_CONTEXTS}" && -f "${SCRIPT_DIR}/../apex/file_contexts" ]]; then
+    FILE_CONTEXTS="$(cd "${SCRIPT_DIR}/../apex" && pwd)/file_contexts"
+fi
 
 usage() {
     cat <<USAGE
@@ -43,14 +53,16 @@ Build installable GMS APEX packages (org.avium.gms.core / org.avium.gms.apps, de
 Options:
   --gms-dir PATH           Path to vendor/pixel/gms (default: ${GMS_DIR})
   --out-dir PATH           Output directory for .apex and .sha256sum (default: ${OUT_DIR})
-  --version-code N         APEX versionCode (default: ${VERSION_CODE}, must be > 1 to update stub)
+  --version-code N         APEX versionCode (default: 2 for full, 1 for --stub; full must be > 1 to update stub)
   --package TARGET         Which APEX to build: core | apps | all (default: ${PACKAGE_TARGET})
+  --stub                   Build empty official-key-signed v1 stub APEXes (org.avium.gms.{core,apps}-stub.apex)
   --key-dir PATH           Out-of-tree dir containing org.avium.gms.{pem,avbpubkey,pk8,x509.pem}
-                           (default: $AVIUM_GMS_APEX_KEYS_DIR or <top>/vendor/avium-priv/keys/gms_apex)
+                           (default: \$AVIUM_GMS_APEX_KEYS_DIR or <top>/vendor/avium-priv/keys/gms_apex)
   --key-pem PATH           Explicit path to AVB private key (.pem)
   --key-pub PATH           Explicit path to AVB public key (.avbpubkey)
   --cert-pk8 PATH          Explicit path to APK signing key (.pk8)
   --cert-x509 PATH         Explicit path to APK signing cert (.x509.pem)
+  --file-contexts PATH     Path to APEX file_contexts (default: ${FILE_CONTEXTS})
   --tools-dir PATH         Host tool bin dir containing apexer/avbtool/mke2fs/e2fsdroid/aapt2
   --android-jar PATH       Path to public android.jar for apexer
   --framework-res PATH     Path to framework-res package-export.apk for RRO compilation
@@ -69,9 +81,11 @@ while [[ $# -gt 0 ]]; do
         --out-dir)
             OUT_DIR="$2"; shift 2 ;;
         --version-code)
-            VERSION_CODE="$2"; shift 2 ;;
+            VERSION_CODE="$2"; VERSION_CODE_SET=1; shift 2 ;;
         --package)
             PACKAGE_TARGET="$2"; shift 2 ;;
+        --stub)
+            STUB_MODE=1; shift ;;
         --key-dir)
             KEY_DIR="$2"; shift 2 ;;
         --key-pem)
@@ -82,6 +96,8 @@ while [[ $# -gt 0 ]]; do
             CERT_PK8="$2"; shift 2 ;;
         --cert-x509)
             CERT_X509="$2"; shift 2 ;;
+        --file-contexts)
+            FILE_CONTEXTS="$2"; shift 2 ;;
         --tools-dir)
             TOOLS_DIR="$2"; shift 2 ;;
         --android-jar)
@@ -102,6 +118,10 @@ while [[ $# -gt 0 ]]; do
             exit 1 ;;
     esac
 done
+
+if (( STUB_MODE == 1 && VERSION_CODE_SET == 0 )); then
+    VERSION_CODE=1
+fi
 
 if ! [[ "${VERSION_CODE}" =~ ^[0-9]+$ ]] || (( VERSION_CODE < 1 )); then
     echo "ERROR: --version-code must be a positive integer (got: ${VERSION_CODE})" >&2
@@ -132,12 +152,24 @@ if [[ -d "${GMS_DIR}/../../.." && -d "${GMS_DIR}/../../../prebuilts/sdk" ]]; the
 fi
 
 if [[ -z "${KEY_DIR}" ]]; then
-    KEY_DIR="${AOSP_TOP}/vendor/avium-priv/keys/gms_apex"
+    if [[ -d "${AOSP_TOP}/vendor/avium-priv/keys/gms_apex" ]]; then
+        KEY_DIR="${AOSP_TOP}/vendor/avium-priv/keys/gms_apex"
+    elif [[ -d "${SCRIPT_DIR}/../apex/keys" ]]; then
+        KEY_DIR="$(cd "${SCRIPT_DIR}/../apex/keys" && pwd)"
+    else
+        KEY_DIR="${AOSP_TOP}/vendor/avium-priv/keys/gms_apex"
+    fi
 fi
 : "${KEY_PEM:=${KEY_DIR}/org.avium.gms.pem}"
 : "${KEY_PUB:=${KEY_DIR}/org.avium.gms.avbpubkey}"
 : "${CERT_PK8:=${KEY_DIR}/org.avium.gms.pk8}"
 : "${CERT_X509:=${KEY_DIR}/org.avium.gms.x509.pem}"
+if [[ ! -f "${KEY_PUB}" && -f "${SCRIPT_DIR}/../apex/keys/org.avium.gms.avbpubkey" ]]; then
+    KEY_PUB="$(cd "${SCRIPT_DIR}/../apex/keys" && pwd)/org.avium.gms.avbpubkey"
+fi
+if [[ ! -f "${CERT_X509}" && -f "${SCRIPT_DIR}/../apex/keys/org.avium.gms.x509.pem" ]]; then
+    CERT_X509="$(cd "${SCRIPT_DIR}/../apex/keys" && pwd)/org.avium.gms.x509.pem"
+fi
 
 if [[ -z "${TOOLS_DIR}" ]]; then
     if [[ -n "${ANDROID_HOST_OUT:-}" && -d "${ANDROID_HOST_OUT}/bin" ]]; then
@@ -211,6 +243,37 @@ require_dir() {
     return 0
 }
 
+merge_split_gms_parts() {
+    local root="$1"
+    [[ -d "${root}" ]] || return 0
+    local p0 target part
+    while IFS= read -r -d '' p0; do
+        target="${p0%.00.part}"
+        local needs_merge=0
+        if [[ ! -f "${target}" ]]; then
+            needs_merge=1
+        else
+            for part in "${target}".*.part; do
+                [[ -e "${part}" ]] || continue
+                if [[ "${part}" -nt "${target}" ]]; then
+                    needs_merge=1
+                    break
+                fi
+            done
+        fi
+        if (( needs_merge == 1 )); then
+            log "Merging split file: ${target}"
+            local tmp="${target}.merge.$$"
+            : > "${tmp}"
+            for part in "${target}".*.part; do
+                [[ -e "${part}" ]] || continue
+                cat "${part}" >> "${tmp}"
+            done
+            mv -f "${tmp}" "${target}"
+        fi
+    done < <(find "${root}" -type f -name '*.00.part' -print0)
+}
+
 # Resolve a relative path or glob pattern under GMS_DIR into exactly one file.
 # Writes result to caller variable via nameref ($2) so fail_check() runs in the
 # main shell instead of losing FAILURES increments inside a $(...) subshell.
@@ -262,7 +325,9 @@ check_keys_and_tools() {
     require_file "${CERT_PK8}" "APK signing PK8 key" || true
     require_file "${CERT_X509}" "APK signing X509 cert" || true
     require_file "${FILE_CONTEXTS}" "APEX file_contexts" || true
-    require_dir "${GMS_DIR}" "vendor/pixel/gms directory" || true
+    if (( STUB_MODE == 0 )); then
+        require_dir "${GMS_DIR}" "vendor/pixel/gms directory" || true
+    fi
 
     local required_tools=(apexer avbtool conv_apex_manifest aapt2 sefcontext_compile)
     if [[ "${FS_TYPE}" == "erofs" ]]; then
@@ -285,7 +350,7 @@ check_keys_and_tools() {
     if [[ -z "${ANDROID_JAR}" || ! -f "${ANDROID_JAR}" ]]; then
         fail_check "Missing android.jar (searched under ${AOSP_TOP}/prebuilts/sdk)"
     fi
-    if [[ -z "${FRAMEWORK_RES}" || ! -f "${FRAMEWORK_RES}" ]]; then
+    if (( STUB_MODE == 0 )) && [[ -z "${FRAMEWORK_RES}" || ! -f "${FRAMEWORK_RES}" ]]; then
         fail_check "Missing framework-res / android.jar for RRO compilation"
     fi
 }
@@ -300,6 +365,7 @@ sign_apk_or_apex() {
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
+            --v4-signing-enabled false \
             --out "${output_file}" \
             "${input_file}"
     else
@@ -445,6 +511,94 @@ APPS_RROS=(
     "TelecomOverlay_GMS|common/proprietary/product/overlay/TelecomOverlay_GMS"
     "TeleServiceOverlay_GMS|common/proprietary/product/overlay/TeleServiceOverlay_GMS"
 )
+
+pack_and_sign_apex() {
+    local apex_name="$1"
+    local out_filename="$2"
+    local staging_dir="$3"
+    local work_dir="$4"
+
+    # Create manifest json + protobuf
+    local manifest_json="${work_dir}/apex_manifest.json"
+    local manifest_pb="${work_dir}/apex_manifest.pb"
+    cat > "${manifest_json}" <<MANIFEST
+{
+    "name": "${apex_name}",
+    "version": ${VERSION_CODE}
+}
+MANIFEST
+    "${TOOLS_DIR}/conv_apex_manifest" proto "${manifest_json}" -o "${manifest_pb}"
+
+    # Create canned_fs_config
+    local canned_cfg="${work_dir}/canned_fs_config"
+    generate_canned_fs_config "${staging_dir}" "${canned_cfg}"
+
+    # Build unsigned APEX with apexer (ext4 default for universal kernel support)
+    local unsigned_apex="${work_dir}/${out_filename}.unsigned"
+    local fs_args=(--payload_fs_type "${FS_TYPE}")
+    if [[ "${FS_TYPE}" == "erofs" ]]; then
+        fs_args+=(--erofs_compressor "${EROFS_COMPRESSOR}")
+        log "Running apexer (erofs ${EROFS_COMPRESSOR}) for ${out_filename}..."
+    else
+        log "Running apexer (ext4) for ${out_filename}..."
+    fi
+    APEXER_TOOL_PATH="${TOOLS_DIR}" "${TOOLS_DIR}/apexer" \
+        --force \
+        --manifest "${manifest_pb}" \
+        --file_contexts "${FILE_CONTEXTS}" \
+        --canned_fs_config "${canned_cfg}" \
+        --payload_type image \
+        "${fs_args[@]}" \
+        --key "${KEY_PEM}" \
+        --pubkey "${KEY_PUB}" \
+        --android_jar_path "${ANDROID_JAR}" \
+        --min_sdk_version 35 \
+        --target_sdk_version 35 \
+        --apexer_tool_path "${TOOLS_DIR}" \
+        "${staging_dir}" \
+        "${unsigned_apex}"
+
+    # Sign outer APEX container
+    mkdir -p "${OUT_DIR}"
+    local final_apex="${OUT_DIR}/${out_filename}"
+    log "Signing ${final_apex}..."
+    sign_apk_or_apex "${unsigned_apex}" "${final_apex}"
+
+    (
+        cd "${OUT_DIR}"
+        sha256sum "${out_filename}" > "${out_filename}.sha256sum"
+    )
+    local out_size
+    out_size="$(stat -c '%s' "${final_apex}")"
+    log "Built ${final_apex} (${out_size} bytes)"
+    log "SHA-256: $(cat "${OUT_DIR}/${out_filename}.sha256sum")"
+}
+
+build_stub_apex() {
+    local pkg_key="$1" # core or apps
+    local apex_name="org.avium.gms.${pkg_key}"
+    local out_filename="${apex_name}-stub.apex"
+
+    log "=== ${apex_name} STUB (versionCode=${VERSION_CODE}) ==="
+
+    if (( DRY_RUN == 1 )); then
+        printf '  [OK] stub %s (name=%s, version=%d, fs=%s)\n' \
+            "${out_filename}" "${apex_name}" "${VERSION_CODE}" "${FS_TYPE}"
+        return 0
+    fi
+    if (( FAILURES > 0 )); then
+        return 1
+    fi
+
+    local work_dir
+    work_dir="$(mktemp -d "${TMPDIR:-/tmp}/gms_apex_stub_${pkg_key}.XXXXXX")"
+    TMP_WORK_DIRS+=("${work_dir}")
+    local staging_dir="${work_dir}/payload"
+    mkdir -p "${staging_dir}"
+
+    pack_and_sign_apex "${apex_name}" "${out_filename}" "${staging_dir}" "${work_dir}"
+    rm -rf "${work_dir}"
+}
 
 build_or_verify_apex() {
     local pkg_key="$1" # core or apps
@@ -600,7 +754,8 @@ build_or_verify_apex() {
         fi
     done
 
-    # Stage / compile RROs
+    # Stage / compile RROs using flat overlay/<name>.apk layout
+    # (AOSP fd_utils.cpp requires overlay APKs to have /overlay as direct parent dir)
     for entry in "${rros_ref[@]}"; do
         local rro_name="${entry%%|*}"
         local rel="${entry#*|}"
@@ -608,11 +763,12 @@ build_or_verify_apex() {
         if resolve_gms_rro_dir "${rel}" src_dir; then
             rro_count=$((rro_count + 1))
             if (( DRY_RUN == 1 )); then
-                printf '  [OK] overlay/%s/%s.apk <- RRO source %s\n' "${rro_name}" "${rro_name}" "${src_dir}"
+                printf '  [OK] overlay/%s.apk <- RRO source %s\n' "${rro_name}" "${src_dir}"
             else
                 log "Compiling RRO ${rro_name}..."
+                mkdir -p "${staging_dir}/overlay"
                 compile_rro_apk "${src_dir}" "${rro_name}" \
-                    "${staging_dir}/overlay/${rro_name}/${rro_name}.apk" \
+                    "${staging_dir}/overlay/${rro_name}.apk" \
                     "${work_dir}"
             fi
         fi
@@ -629,70 +785,44 @@ build_or_verify_apex() {
         return 1
     fi
 
-    # Create manifest json + protobuf
-    local manifest_json="${work_dir}/apex_manifest.json"
-    local manifest_pb="${work_dir}/apex_manifest.pb"
-    cat > "${manifest_json}" <<MANIFEST
-{
-    "name": "${apex_name}",
-    "version": ${VERSION_CODE}
-}
-MANIFEST
-    "${TOOLS_DIR}/conv_apex_manifest" proto "${manifest_json}" -o "${manifest_pb}"
-
-    # Create canned_fs_config
-    local canned_cfg="${work_dir}/canned_fs_config"
-    generate_canned_fs_config "${staging_dir}" "${canned_cfg}"
-
-    # Build unsigned APEX with apexer (ext4 default for universal kernel support)
-    local unsigned_apex="${work_dir}/${apex_name}.unsigned.apex"
-    local fs_args=(--payload_fs_type "${FS_TYPE}")
-    if [[ "${FS_TYPE}" == "erofs" ]]; then
-        fs_args+=(--erofs_compressor "${EROFS_COMPRESSOR}")
-        log "Running apexer (erofs ${EROFS_COMPRESSOR}) for ${apex_name}..."
-    else
-        log "Running apexer (ext4) for ${apex_name}..."
+    # Post-staging validation: assert NO nested overlay/*/*.apk exists
+    if [[ -d "${staging_dir}/overlay" ]]; then
+        local nested_rro
+        nested_rro="$(find "${staging_dir}/overlay" -mindepth 2 -type f -name '*.apk' -print -quit)"
+        if [[ -n "${nested_rro}" ]]; then
+            die "Post-staging validation failed: nested RRO APK found (${nested_rro}); all RROs must be flat under overlay/*.apk"
+        fi
+        local flat_rro_count
+        flat_rro_count="$(find "${staging_dir}/overlay" -mindepth 1 -maxdepth 1 -type f -name '*.apk' | wc -l)"
+        if (( flat_rro_count != rro_count )); then
+            die "Post-staging validation failed: expected ${rro_count} flat RRO APK(s) under overlay/, found ${flat_rro_count}"
+        fi
     fi
-    APEXER_TOOL_PATH="${TOOLS_DIR}" "${TOOLS_DIR}/apexer" \
-        --force \
-        --manifest "${manifest_pb}" \
-        --file_contexts "${FILE_CONTEXTS}" \
-        --canned_fs_config "${canned_cfg}" \
-        --payload_type image \
-        "${fs_args[@]}" \
-        --key "${KEY_PEM}" \
-        --pubkey "${KEY_PUB}" \
-        --android_jar_path "${ANDROID_JAR}" \
-        --min_sdk_version 35 \
-        --target_sdk_version 35 \
-        --apexer_tool_path "${TOOLS_DIR}" \
-        "${staging_dir}" \
-        "${unsigned_apex}"
 
-    # Sign outer APEX container
-    mkdir -p "${OUT_DIR}"
-    local final_apex="${OUT_DIR}/${apex_name}.apex"
-    log "Signing ${final_apex}..."
-    sign_apk_or_apex "${unsigned_apex}" "${final_apex}"
-
-    (
-        cd "${OUT_DIR}"
-        sha256sum "${apex_name}.apex" > "${apex_name}.apex.sha256sum"
-    )
-    local out_size
-    out_size="$(stat -c '%s' "${final_apex}")"
-    log "Built ${final_apex} (${out_size} bytes)"
-    log "SHA-256: $(cat "${OUT_DIR}/${apex_name}.apex.sha256sum")"
+    pack_and_sign_apex "${apex_name}" "${apex_name}.apex" "${staging_dir}" "${work_dir}"
+    rm -rf "${work_dir}"
 }
 
 main() {
+    if (( STUB_MODE == 0 )); then
+        merge_split_gms_parts "${GMS_DIR}"
+    fi
     check_keys_and_tools
 
-    if [[ "${PACKAGE_TARGET}" == "core" || "${PACKAGE_TARGET}" == "all" ]]; then
-        build_or_verify_apex "core"
-    fi
-    if [[ "${PACKAGE_TARGET}" == "apps" || "${PACKAGE_TARGET}" == "all" ]]; then
-        build_or_verify_apex "apps"
+    if (( STUB_MODE == 1 )); then
+        if [[ "${PACKAGE_TARGET}" == "core" || "${PACKAGE_TARGET}" == "all" ]]; then
+            build_stub_apex "core"
+        fi
+        if [[ "${PACKAGE_TARGET}" == "apps" || "${PACKAGE_TARGET}" == "all" ]]; then
+            build_stub_apex "apps"
+        fi
+    else
+        if [[ "${PACKAGE_TARGET}" == "core" || "${PACKAGE_TARGET}" == "all" ]]; then
+            build_or_verify_apex "core"
+        fi
+        if [[ "${PACKAGE_TARGET}" == "apps" || "${PACKAGE_TARGET}" == "all" ]]; then
+            build_or_verify_apex "apps"
+        fi
     fi
 
     if (( FAILURES > 0 )); then

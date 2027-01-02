@@ -70,10 +70,12 @@ PRODUCT_MINIMIZE_JAVA_DEBUG_INFO := true
 WITH_DEXPREOPT_DEBUG_INFO ?= false
 
 # Optional fast local dev build mode (opt-in: AVIUM_FAST_DEV_BUILD=true)
+# Keep SYSTEMUI_OPTIMIZE_JAVA enabled (default true): Android 17 PlatformComposeCore
+# declares required_downstream_optimization for SystemUI. To skip SystemUI R8 locally,
+# pass DISABLE_JAVA_OPTIMIZE_REQUIREMENTS=true SYSTEMUI_OPTIMIZE_JAVA=false.
 ifeq ($(AVIUM_FAST_DEV_BUILD),true)
 WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY ?= true
 SYSTEM_OPTIMIZE_JAVA := false
-SYSTEMUI_OPTIMIZE_JAVA := false
 endif
 
 # Whole-program R8 Java optimizations

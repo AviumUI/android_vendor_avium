@@ -457,6 +457,19 @@ print(
 PYEOF
 }
 
+verify_multiarch_apk_abis() {
+    local apk="$1"
+    local xmltree
+    xmltree="$("${TOOLS_DIR}/aapt2" dump xmltree "${apk}" --file AndroidManifest.xml 2>/dev/null || true)"
+    if grep -q 'multiArch.*=true' <<< "${xmltree}"; then
+        local abis
+        abis="$(unzip -l "${apk}" | grep -oE 'lib/[^/]+/' | sort -u || true)"
+        if ! grep -qx 'lib/arm64-v8a/' <<< "${abis}" || ! grep -qx 'lib/armeabi-v7a/' <<< "${abis}"; then
+            die "multiArch APK ${apk} is missing dual-ABI native libs (found: $(echo "${abis}" | tr '\n' ' ')); Android 15+/17 rejects 64-bit-only multiArch APKs on 64+32 devices."
+        fi
+    fi
+}
+
 compile_rro_apk() {
     local rro_src_dir="$1"
     local rro_name="$2"
@@ -466,12 +479,30 @@ compile_rro_apk() {
     local rro_tmp="${work_dir}/rro_${rro_name}"
     mkdir -p "${rro_tmp}"
 
+    local manifest_in="${rro_src_dir}/AndroidManifest.xml"
+    local manifest_staged="${rro_tmp}/AndroidManifest.xml"
+    # Match Soong's manifest_fixer for runtime_resource_overlay: ensure <application
+    # android:hasCode="false" /> is present so Android 17 PackageParser accepts the RRO.
+    python3 - "${manifest_in}" "${manifest_staged}" <<'PYEOF'
+import re, sys
+src, dst = sys.argv[1], sys.argv[2]
+with open(src, "r", encoding="utf-8") as f:
+    text = f.read()
+if not re.search(r"<application\b", text):
+    idx = text.rfind("</manifest>")
+    if idx < 0:
+        raise SystemExit(f"Invalid RRO manifest (missing </manifest>): {src}")
+    text = text[:idx] + '    <application android:hasCode="false" />\n' + text[idx:]
+with open(dst, "w", encoding="utf-8") as f:
+    f.write(text)
+PYEOF
+
     "${TOOLS_DIR}/aapt2" compile \
         --dir "${rro_src_dir}/res" \
         -o "${rro_tmp}/res.zip"
 
     "${TOOLS_DIR}/aapt2" link \
-        --manifest "${rro_src_dir}/AndroidManifest.xml" \
+        --manifest "${manifest_staged}" \
         -I "${FRAMEWORK_RES}" \
         -o "${rro_tmp}/${rro_name}.unsigned.apk" \
         "${rro_tmp}/res.zip" \
@@ -479,6 +510,12 @@ compile_rro_apk() {
         --target-sdk-version 35 \
         --auto-add-overlay \
         --warn-manifest-validation
+
+    local rro_xmltree
+    rro_xmltree="$("${TOOLS_DIR}/aapt2" dump xmltree "${rro_tmp}/${rro_name}.unsigned.apk" --file AndroidManifest.xml)"
+    if ! grep -q 'E: application' <<< "${rro_xmltree}"; then
+        die "Compiled RRO ${rro_name} is missing <application> element in AndroidManifest.xml"
+    fi
 
     mkdir -p "$(dirname "${out_apk}")"
     sign_apk_or_apex "${rro_tmp}/${rro_name}.unsigned.apk" "${out_apk}"
@@ -739,6 +776,7 @@ build_or_verify_apex() {
             sz="$(stat -c '%s' "${src}")"
             total_bytes=$((total_bytes + sz))
             apk_count=$((apk_count + 1))
+            verify_multiarch_apk_abis "${src}"
             if (( DRY_RUN == 1 )); then
                 printf '  [OK] priv-app/%s/%s.apk <- %s (%d bytes)\n' "${name}" "${name}" "${src}" "${sz}"
             else
@@ -758,6 +796,7 @@ build_or_verify_apex() {
             sz="$(stat -c '%s' "${src}")"
             total_bytes=$((total_bytes + sz))
             apk_count=$((apk_count + 1))
+            verify_multiarch_apk_abis "${src}"
             if (( DRY_RUN == 1 )); then
                 printf '  [OK] app/%s/%s.apk <- %s (%d bytes)\n' "${name}" "${name}" "${src}" "${sz}"
             else
